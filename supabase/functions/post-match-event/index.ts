@@ -477,13 +477,21 @@
 
     // ── full_time: mark match completed ─────────────────────
     if (event_type === 'full_time') {
-        // Get final score from match_scores
-        const { data: scoreData } = await adminClient
-        .from('match_scores')
-        .select('home_current_score, away_current_score')
+        // Final score = the goals actually logged (own goals count for the other team), so a stale
+        // or reset score row can never decide the result.
+        const { data: gl } = await adminClient
+        .from('match_events')
+        .select('event_type, team_id, value, match_map_id')
         .eq('match_id', match.id)
-        .single()
-
+        .in('event_type', ['goal', 'penalty_goal', 'own_goal'])
+        .or('is_void.is.null,is_void.eq.false')
+        let hs = 0, as_ = 0
+        for (const g of (gl ?? []) as { event_type: string, team_id: string | null, value: number | null }[]) {
+        const v = Number(g.value ?? 1)
+        const forHome = g.event_type === 'own_goal' ? g.team_id === match.team_away_id : g.team_id === match.team_home_id
+        if (forHome) hs += v; else as_ += v
+        }
+        const scoreData = { home_current_score: hs, away_current_score: as_ }
         if (scoreData) {
         const winner =
             scoreData.home_current_score > scoreData.away_current_score

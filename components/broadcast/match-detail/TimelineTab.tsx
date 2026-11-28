@@ -114,7 +114,7 @@ export function TimelineTab({
 				</div>
 
 				{/* Status Delay Announcement */}
-				{statusLogs.length > 0 && statusLogs[0].reason && (
+				{statusLogs.length > 0 && statusLogs[0].reason && statusLogs[0].new_status === 'delayed' && match?.status === 'delayed' && (
 					<div className="bg-amber-500/10 border border-amber-500/20 text-amber-400 p-4 rounded flex items-start gap-3">
 						<Clock className="w-5 h-5 shrink-0 mt-0.5" />
 						<div className="text-xs space-y-1">
