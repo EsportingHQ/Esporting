@@ -50,6 +50,7 @@ export default async function CompetitionsPage() {
        matches(status)`,
     )
     .is('deleted_at', null)
+    .eq('kind', 'tournament')
     .neq('status', 'draft')
     .order('starts_at', { ascending: false, nullsFirst: false });
 

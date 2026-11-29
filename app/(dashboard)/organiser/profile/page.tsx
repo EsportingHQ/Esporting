@@ -25,6 +25,7 @@ export default async function OrganiserProfilePage() {
 				.from('comp_instances')
 				.select('id', { count: 'exact', head: true })
 				.eq('organiser_id', user.id)
+				.eq('kind', 'tournament')
 				.is('deleted_at', null)
 				.in('status', ['registration', 'ongoing']),
 		]);

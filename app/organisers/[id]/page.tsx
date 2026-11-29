@@ -37,6 +37,7 @@ async function load(id: string) {
     .select('id, name, slug, status, banner_url, region, prize_pool, starts_at, comp_game_titles(game_titles(name))')
     .eq('organiser_id', id)
     .is('deleted_at', null)
+    .eq('kind', 'tournament')
     .neq('status', 'draft')
     .order('starts_at', { ascending: false, nullsFirst: false });
   return { profile, comps: (data ?? []) as unknown as Row[] };

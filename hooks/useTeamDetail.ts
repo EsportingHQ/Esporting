@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
   FORM_MATCH_SELECT,
-  recordOf,
   sortNewestFirst,
   toFormEntry,
   type FormEntry,
@@ -42,7 +41,6 @@ export function useTeamDetail(slug: string) {
   const [roster, setRoster] = useState<TeamPlayer[]>([]);
   const [activeComps, setActiveComps] = useState<TeamCompetition[]>([]);
   const [form, setForm] = useState<FormEntry[]>([]);
-  const [record, setRecord] = useState({ played: 0, won: 0, drawn: 0, lost: 0, winRate: 0, hasGoals: false, goalsFor: 0, goalsAgainst: 0 });
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -115,12 +113,13 @@ export function useTeamDetail(slug: string) {
         }
         setRoster(rosterList);
 
-        // Competitions the team is entered in
+        // Tournaments the team is entered in (friendlies are shown under the match filter instead)
         const { data: regs } = await supabase
           .from('comp_registrations')
-          .select('comp_instances(name, slug, status)')
+          .select('comp_instances!inner(name, slug, status, kind)')
           .eq('team_id', teamRow.id)
-          .eq('status', 'approved');
+          .eq('status', 'approved')
+          .eq('comp_instances.kind', 'tournament');
 
         setActiveComps(
           (regs ?? [])
@@ -146,7 +145,6 @@ export function useTeamDetail(slug: string) {
             .filter((e): e is FormEntry => e !== null),
         );
         setForm(entries);
-        setRecord(recordOf(entries));
       } catch (err) {
         setError(err instanceof Error ? err : new Error('Failed to load team'));
       } finally {
@@ -162,7 +160,6 @@ export function useTeamDetail(slug: string) {
     roster,
     activeComps,
     form,
-    record,
     isLoading,
     notFound,
     error,

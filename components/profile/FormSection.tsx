@@ -46,7 +46,7 @@ export default function FormSection({ entries }: { entries: FormEntry[] }) {
       </div>
 
       {entries.length === 0 ? (
-        <p className="text-xs text-text-muted">No finished matches yet. Form appears once a match is completed.</p>
+        <p className="text-xs text-text-muted">No finished matches here yet. Form appears once a match is completed.</p>
       ) : (
         <div className="flex items-center gap-2">
           {last5.map((e) => (
@@ -75,7 +75,8 @@ export default function FormSection({ entries }: { entries: FormEntry[] }) {
                     </p>
                   ) : null}
                   <p className="truncate text-[11px] text-text-muted">
-                    {[e.gameName, e.competitionName].filter(Boolean).join(' · ')}
+                    {e.isFriendly ? 'Friendly · ' : ''}
+                    {[e.gameName, e.isFriendly ? '' : e.competitionName].filter(Boolean).join(' · ')}
                     {e.playedAt ? ` · ${new Date(e.playedAt).toLocaleDateString()}` : ''}
                   </p>
                 </div>

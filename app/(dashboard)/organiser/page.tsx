@@ -50,6 +50,7 @@ export default async function OrganiserPage() {
 		.from('comp_instances')
 		.select('id, name, status, format, starts_at, comp_series(name)')
 		.eq('organiser_id', user.id)
+		.eq('kind', 'tournament')
 		.is('deleted_at', null)
 		.order('created_at', { ascending: false });
 
@@ -88,12 +89,20 @@ export default async function OrganiserPage() {
 						ORGANISER COMMAND CONTROL HUB
 					</p>
 				</div>
-				<Link
-					href="/organiser/competitions/new"
-					className="bg-accent-readout hover:bg-accent-readout/80 text-bg-void font-display font-black text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer"
-				>
-					+ NEW COMPETITION
-				</Link>
+				<div className="flex items-center gap-2">
+					<Link
+						href="/organiser/friendlies/new"
+						className="border border-border-strong hover:border-accent-readout text-text-primary font-display font-black text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer"
+					>
+						+ FRIENDLY
+					</Link>
+					<Link
+						href="/organiser/competitions/new"
+						className="bg-accent-readout hover:bg-accent-readout/80 text-bg-void font-display font-black text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer"
+					>
+						+ NEW COMPETITION
+					</Link>
+				</div>
 			</div>
 
 			<div className="grid grid-cols-2 gap-4">

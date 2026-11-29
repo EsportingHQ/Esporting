@@ -20,6 +20,8 @@ export interface FormEntry {
   goalsFor?: number;
   goalsAgainst?: number;
   isSeries: boolean;
+  // Friendly matches are kept apart from tournament matches
+  isFriendly: boolean;
   // Set on player pages: this player was the match MVP
   isMvp?: boolean;
 }
@@ -44,7 +46,7 @@ export interface RawFormMatch {
   home_team: Maybe<TeamRef>;
   away_team: Maybe<TeamRef>;
   game_titles: Maybe<{ name: string; game_types?: Maybe<{ slug: string }> }>;
-  comp_instances: Maybe<{ name: string; slug: string }>;
+  comp_instances: Maybe<{ name: string; slug: string; kind?: string }>;
   match_scores: Maybe<{ home_current_score: number; away_current_score: number }>;
 }
 
@@ -54,7 +56,7 @@ export const FORM_MATCH_SELECT = `
   home_team:teams!matches_team_home_id_fkey(id, name, slug),
   away_team:teams!matches_team_away_id_fkey(id, name, slug),
   game_titles(name, game_types(slug)),
-  comp_instances(name, slug),
+  comp_instances(name, slug, kind),
   match_scores(home_current_score, away_current_score)
 `;
 
@@ -101,10 +103,19 @@ export function toFormEntry(m: RawFormMatch, teamId: string): FormEntry | null {
     competitionSlug: one(m.comp_instances)?.slug ?? null,
     playedAt: m.ended_at ?? m.scheduled_at,
     isSeries: series,
+    isFriendly: one(m.comp_instances)?.kind === 'friendly',
     ...(isFootball
       ? { goalsFor: isHome ? homeGoals : awayGoals, goalsAgainst: isHome ? awayGoals : homeGoals }
       : {}),
   };
+}
+
+export type MatchScope = 'all' | 'competitions' | 'friendlies';
+
+/** Keep tournament matches, friendlies, or both. */
+export function inScope<T extends { isFriendly: boolean }>(items: T[], scope: MatchScope): T[] {
+  if (scope === 'all') return items;
+  return items.filter((i) => (scope === 'friendlies' ? i.isFriendly : !i.isFriendly));
 }
 
 /** Newest first. */

@@ -6,12 +6,17 @@ import { Modal, modalButton } from '@/components/ui/Modal';
 import { PublicNav } from '@/components/layout/public-nav';
 import FormSection from '@/components/profile/FormSection';
 import { Shield, Play, Flame } from 'lucide-react';
-import { usePlayerDetail, type MvpEntry } from '@/hooks/usePlayerDetail';
+import { usePlayerDetail, playerStats, type MvpEntry } from '@/hooks/usePlayerDetail';
+import ScopeFilter from '@/components/profile/ScopeFilter';
+import { inScope, sortNewestFirst, type MatchScope } from '@/lib/profile-form';
 
 export function PlayerDetailClient({ id }: { id: string }) {
-	const { player, assignments, form, mvps, isLoading, notFound, error } =
+	const { player, assignments, form: allForm, mvps: allMvps, isLoading, notFound, error } =
 		usePlayerDetail(id);
 	const [openMvp, setOpenMvp] = useState<'match' | 'map' | null>(null);
+	const [scope, setScope] = useState<MatchScope>('all');
+	const form = sortNewestFirst(inScope(allForm, scope));
+	const mvps = { match: inScope(allMvps.match, scope), map: inScope(allMvps.map, scope) };
 	const list: MvpEntry[] = openMvp ? mvps[openMvp] : [];
 
 	if (isLoading) {
@@ -109,8 +114,11 @@ export function PlayerDetailClient({ id }: { id: string }) {
 					</div>
 
 					{/* Stats matrix */}
+					<div className="flex justify-end">
+						<ScopeFilter value={scope} onChange={setScope} />
+					</div>
 					<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-						{player.stats.map((stat) => {
+						{playerStats(allForm, allMvps, scope).map((stat) => {
 							const body = (
 								<>
 									<span className="block text-[9px] text-text-muted font-display font-bold uppercase tracking-wider mb-1">

@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
   FORM_MATCH_SELECT,
+  inScope,
+  type MatchScope,
   recordOf,
   sortNewestFirst,
   toFormEntry,
@@ -35,6 +37,7 @@ export interface MvpEntry {
   opponentName: string | null;
   competitionName: string;
   competitionSlug: string | null;
+  isFriendly: boolean;
   at: string | null;
 }
 
@@ -61,7 +64,24 @@ interface RawAssignment {
   assigned_at: string | null;
   teams: { id: string; name: string; slug: string } | { id: string; name: string; slug: string }[] | null;
   game_titles: { name: string } | { name: string }[] | null;
-  comp_instances: { name: string; slug: string; status: string } | { name: string; slug: string; status: string }[] | null;
+  comp_instances: { name: string; slug: string; status: string; kind?: string } | { name: string; slug: string; status: string; kind?: string }[] | null;
+}
+
+/** Stat tiles for a player, for tournaments, friendlies or both. */
+export function playerStats(
+  form: FormEntry[],
+  mvps: { match: MvpEntry[]; map: MvpEntry[] },
+  scope: MatchScope,
+): PlayerDetail['stats'] {
+  const rec = recordOf(inScope(form, scope));
+  return [
+    { label: 'MATCHES PLAYED', value: String(rec.played) },
+    { label: 'WINS', value: String(rec.won) },
+    { label: 'DRAWS', value: String(rec.drawn) },
+    { label: 'LOSSES', value: String(rec.lost) },
+    { label: 'MATCH MVP', value: String(inScope(mvps.match, scope).length), mvp: 'match' },
+    { label: 'MAP MVP', value: String(inScope(mvps.map, scope).length), mvp: 'map' },
+  ];
 }
 
 export function usePlayerDetail(id: string) {
@@ -97,7 +117,7 @@ export function usePlayerDetail(id: string) {
         const { data: assignRows } = await supabase
           .from('player_game_assignments')
           .select(
-            'comp_instance_id, team_id, game_title_id, assigned_at, teams(id, name, slug), game_titles(name), comp_instances(name, slug, status)',
+            'comp_instance_id, team_id, game_title_id, assigned_at, teams(id, name, slug), game_titles(name), comp_instances(name, slug, status, kind)',
           )
           .eq('player_id', playerRow.id)
           .order('assigned_at', { ascending: false });
@@ -106,7 +126,7 @@ export function usePlayerDetail(id: string) {
         const mapped: PlayerAssignment[] = raw.flatMap((a) => {
           const team = one(a.teams);
           const comp = one(a.comp_instances);
-          if (!team || !comp) return [];
+          if (!team || !comp || comp.kind === 'friendly') return [];
           return [
             {
               competitionName: comp.name,
@@ -186,6 +206,7 @@ export function usePlayerDetail(id: string) {
             opponentName: e.opponentName,
             competitionName: e.competitionName,
             competitionSlug: e.competitionSlug,
+            isFriendly: e.isFriendly,
             at: e.playedAt,
           });
         }
@@ -197,7 +218,7 @@ export function usePlayerDetail(id: string) {
              matches(id, scheduled_at, ended_at, best_of,
                home_team:teams!matches_team_home_id_fkey(id, name),
                away_team:teams!matches_team_away_id_fkey(id, name),
-               game_titles(name), comp_instances(name, slug))`,
+               game_titles(name), comp_instances(name, slug, kind))`,
           )
           .eq('mvp_player_id', playerRow.id)
           .order('ended_at', { ascending: false, nullsFirst: false });
@@ -209,7 +230,7 @@ export function usePlayerDetail(id: string) {
           maps: { name: string } | { name: string }[] | null;
           modes: { name: string } | { name: string }[] | null;
           matches:
-            | { id: string; scheduled_at: string | null; ended_at: string | null; best_of: number; home_team: Named | Named[] | null; away_team: Named | Named[] | null; game_titles: { name: string } | { name: string }[] | null; comp_instances: { name: string; slug: string } | { name: string; slug: string }[] | null }
+            | { id: string; scheduled_at: string | null; ended_at: string | null; best_of: number; home_team: Named | Named[] | null; away_team: Named | Named[] | null; game_titles: { name: string } | { name: string }[] | null; comp_instances: { name: string; slug: string; kind?: string } | { name: string; slug: string; kind?: string }[] | null }
             | null
             | unknown[];
         }[]).flatMap((r) => {
@@ -217,7 +238,7 @@ export function usePlayerDetail(id: string) {
             id: string; scheduled_at: string | null; ended_at: string | null; best_of: number;
             home_team: Named | Named[] | null; away_team: Named | Named[] | null;
             game_titles: { name: string } | { name: string }[] | null;
-            comp_instances: { name: string; slug: string } | { name: string; slug: string }[] | null;
+            comp_instances: { name: string; slug: string; kind?: string } | { name: string; slug: string; kind?: string }[] | null;
           } | null;
           if (!m) return [];
           return [
@@ -232,13 +253,13 @@ export function usePlayerDetail(id: string) {
               opponentName: opponentOf(one(m.home_team), one(m.away_team), m.id),
               competitionName: one(m.comp_instances)?.name ?? 'Competition',
               competitionSlug: one(m.comp_instances)?.slug ?? null,
+              isFriendly: one(m.comp_instances)?.kind === 'friendly',
               at: r.ended_at ?? m.ended_at ?? m.scheduled_at,
             },
           ];
         });
         setMvps({ match: matchMvps, map: mapMvps });
 
-        const rec = recordOf(entries);
         const current = mapped[0] ?? null;
         setPlayer({
           id: playerRow.id,
@@ -248,14 +269,7 @@ export function usePlayerDetail(id: string) {
           teamSlug: current?.teamSlug ?? null,
           avatarUrl: playerRow.avatar_url,
           bio: null,
-          stats: [
-            { label: 'MATCHES PLAYED', value: String(rec.played) },
-            { label: 'WINS', value: String(rec.won) },
-            { label: 'DRAWS', value: String(rec.drawn) },
-            { label: 'LOSSES', value: String(rec.lost) },
-            { label: 'MATCH MVP', value: String(matchMvps.length), mvp: 'match' },
-            { label: 'MAP MVP', value: String(mapMvps.length), mvp: 'map' },
-          ],
+          stats: playerStats(entries, { match: matchMvps, map: mapMvps }, 'all'),
         });
       } catch (err) {
         setError(err instanceof Error ? err : new Error('Failed to load player'));

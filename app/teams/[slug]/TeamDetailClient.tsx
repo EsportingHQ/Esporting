@@ -5,18 +5,23 @@ import { PublicNav } from '@/components/layout/public-nav';
 import FormSection from '@/components/profile/FormSection';
 import { Shield, Users, Award, Trophy } from 'lucide-react';
 import { useTeamDetail } from '@/hooks/useTeamDetail';
+import ScopeFilter from '@/components/profile/ScopeFilter';
+import { inScope, recordOf, sortNewestFirst, type MatchScope } from '@/lib/profile-form';
+import { useState } from 'react';
 
 export function TeamDetailClient({ slug }: { slug: string }) {
 	const {
 		team,
 		roster,
 		activeComps,
-		form,
-		record,
+		form: allForm,
 		isLoading,
 		notFound,
 		error,
 	} = useTeamDetail(slug);
+	const [scope, setScope] = useState<MatchScope>('all');
+	const form = sortNewestFirst(inScope(allForm, scope));
+	const record = recordOf(form);
 
 	if (isLoading) {
 		return (
@@ -131,6 +136,9 @@ export function TeamDetailClient({ slug }: { slug: string }) {
 							<h3 className="font-display font-bold text-base uppercase tracking-wider">
 								RECORD
 							</h3>
+							<div className="ml-auto">
+								<ScopeFilter value={scope} onChange={setScope} />
+							</div>
 						</div>
 						<div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
 							{[
