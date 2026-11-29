@@ -26,6 +26,8 @@ export interface MatchCardProps {
   href?: string;
   onClick?: () => void;
   showFavorites?: boolean;
+  /** Team names open the team page. Off on the live feed, where a tap should open the match. */
+  teamLinks?: boolean;
 }
 
 export function RedCards({ count }: { count: number }) {
@@ -58,9 +60,12 @@ export function MatchCard({
   href,
   onClick,
   showFavorites = true,
+  teamLinks = true,
 }: MatchCardProps) {
   const router = useRouter();
   const isLive = status === 'live';
+  // Scores appear once the match goes live
+  const notStarted = status === 'scheduled' || status === 'delayed';
   const isCompleted = status === 'completed';
 
   // Any best-of-2+ match (football included) shows games won, not the goals of one game
@@ -149,7 +154,7 @@ export function MatchCard({
                 isHomeWinner ? 'text-state-win font-bold' : 'text-text-primary'
               }`}
             >
-              {homeTeam.id ? (
+              {teamLinks && homeTeam.id ? (
                 <Link
                   href={`/teams/${homeTeam.id}`}
                   onClick={(e) => e.stopPropagation()}
@@ -178,7 +183,7 @@ export function MatchCard({
                 isAwayWinner ? 'text-state-win font-bold' : 'text-text-primary'
               }`}
             >
-              {awayTeam.id ? (
+              {teamLinks && awayTeam.id ? (
                 <Link
                   href={`/teams/${awayTeam.id}`}
                   onClick={(e) => e.stopPropagation()}
@@ -196,6 +201,7 @@ export function MatchCard({
 
         {/* Right: Scores & Action/Favorite */}
         <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+          {!notStarted && (
           <div className="flex flex-col items-end justify-center gap-1 min-w-[1.25rem] sm:min-w-[1.5rem] font-data text-sm sm:text-base font-bold leading-tight">
             <div className={isLive ? 'text-text-primary font-bold' : isHomeWinner ? 'text-state-win font-bold' : isCompleted ? 'text-state-win/70' : 'text-text-primary'}>
               <ScoreFlash
@@ -212,6 +218,7 @@ export function MatchCard({
               />
             </div>
           </div>
+          )}
 
           {showFavorites && (homeTeam.id || awayTeam.id) && (
             <div

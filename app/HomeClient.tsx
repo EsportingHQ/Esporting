@@ -269,6 +269,7 @@ export default function HomeClient() {
 										<MatchCard
 											key={match.id}
 											{...match}
+											teamLinks={false}
 											href={`/competitions/${group.slug}/matches/${match.id}`}
 										/>
 									))}

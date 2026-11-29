@@ -1,7 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
-import sharp from 'sharp';
 
 // Shareable match graphic. ?format=square (1080x1080, default) or ?format=story (1080x1920).
 // ?download=1 makes the browser save it as a file.
@@ -16,15 +15,33 @@ async function logoData(url: string | null): Promise<string | null> {
 		if (!res.ok) return null;
 		const buf = Buffer.from(await res.arrayBuffer());
 		if (buf.length > 3_000_000) return null;
-		// Logos can be svg, webp or png. Redraw every one as a PNG so the image renderer always accepts it.
-		const png = await sharp(buf, { density: 300 }).resize(260, 260, { fit: 'cover' }).png().toBuffer();
-		return `data:image/png;base64,${png.toString('base64')}`;
+		const type = (res.headers.get('content-type') ?? '').split(';')[0].trim();
+		// Logos can be svg, webp or png. Redraw them as PNG when the image library is available,
+		// and otherwise use png, jpeg and svg as they are. Anything else is skipped.
+		try {
+			const sharp = (await import('sharp')).default;
+			const png = await sharp(buf, { density: 300 }).resize(256, 256, { fit: 'cover' }).png().toBuffer();
+			return `data:image/png;base64,${png.toString('base64')}`;
+		} catch {
+			if (/^image\/(png|jpeg|svg\+xml)$/.test(type)) return `data:${type};base64,${buf.toString('base64')}`;
+			return null;
+		}
 	} catch {
 		return null;
 	}
 }
 
-export async function GET(req: Request, { params }: { params: Promise<{ matchId: string }> }) {
+export const runtime = 'nodejs';
+
+export async function GET(req: Request, ctx: { params: Promise<{ matchId: string }> }) {
+	try {
+		return await build(req, ctx);
+	} catch (e) {
+		return Response.json({ error: `route: ${(e as Error).message}` }, { status: 500 });
+	}
+}
+
+async function build(req: Request, { params }: { params: Promise<{ matchId: string }> }) {
 	const { matchId } = await params;
 	const url = new URL(req.url);
 	const story = url.searchParams.get('format') === 'story';
