@@ -233,7 +233,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
           {seriesMode === 'new' ? (
             <div className="space-y-2 pt-1">
               <input
-                placeholder="Series Name (e.g. UI eSports League)"
+                placeholder="Series Name (e.g. Campus Champions League)"
                 value={seriesName}
                 onChange={(e) => setSeriesName(e.target.value)}
                 className="w-full bg-bg-void border border-border-line rounded px-3 py-2 text-sm text-text-primary placeholder-text-muted/30 focus:outline-none focus:border-accent-readout transition-colors"
@@ -269,7 +269,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
             Competition Edition Name
           </label>
           <input
-            placeholder="e.g. UI eSports League Season 1 2025"
+            placeholder="e.g. Campus Champions League Season 1"
             value={instanceName}
             onChange={(e) => setInstanceName(e.target.value)}
             className="w-full bg-bg-void border border-border-line rounded px-3 py-2 text-sm text-text-primary placeholder-text-muted/30 focus:outline-none focus:border-accent-readout transition-colors"
