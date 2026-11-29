@@ -75,9 +75,13 @@ export function TeamDetailClient({ slug }: { slug: string }) {
 				{/* Profile Card / Header (Left side / Span 2 columns) */}
 				<section className="lg:col-span-2 space-y-8">
 					<div className="bg-bg-surface border border-border-line rounded p-6 flex items-start gap-6">
-						<div className="w-16 h-16 bg-bg-void border border-border-line rounded flex items-center justify-center font-display font-black text-2xl text-text-muted shrink-0 shadow-inner">
-							{team.shortCode ||
-								team.name.slice(0, 3).toUpperCase()}
+						<div className="w-16 h-16 overflow-hidden bg-bg-void border border-border-line rounded flex items-center justify-center font-display font-black text-2xl text-text-muted shrink-0 shadow-inner">
+							{team.logoUrl ? (
+								// eslint-disable-next-line @next/next/no-img-element
+								<img src={team.logoUrl} alt="" className="w-full h-full object-cover" />
+							) : (
+								team.shortCode || team.name.slice(0, 3).toUpperCase()
+							)}
 						</div>
 						<div className="space-y-2">
 							<h1 className="font-display font-black text-3xl tracking-wider uppercase leading-tight">

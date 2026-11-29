@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import sharp from 'sharp';
 
 // Shareable match graphic. ?format=square (1080x1080, default) or ?format=story (1080x1920).
 // ?download=1 makes the browser save it as a file.
@@ -13,11 +14,11 @@ async function logoData(url: string | null): Promise<string | null> {
 	try {
 		const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
 		if (!res.ok) return null;
-		const type = res.headers.get('content-type') ?? '';
-		if (!/^image\/(png|jpeg|jpg|webp)/.test(type)) return null; // satori cannot draw svg or gif here
 		const buf = Buffer.from(await res.arrayBuffer());
-		if (buf.length > 600_000) return null;
-		return `data:${type};base64,${buf.toString('base64')}`;
+		if (buf.length > 3_000_000) return null;
+		// Logos can be svg, webp or png. Redraw every one as a PNG so the image renderer always accepts it.
+		const png = await sharp(buf, { density: 300 }).resize(260, 260, { fit: 'cover' }).png().toBuffer();
+		return `data:image/png;base64,${png.toString('base64')}`;
 	} catch {
 		return null;
 	}

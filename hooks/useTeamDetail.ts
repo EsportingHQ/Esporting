@@ -15,6 +15,7 @@ export interface TeamDetail {
   name: string;
   slug: string;
   shortCode: string;
+  logoUrl: string | null;
 }
 
 export interface TeamPlayer {
@@ -56,7 +57,7 @@ export function useTeamDetail(slug: string) {
       try {
         const { data: teamRow, error: teamErr } = await supabase
           .from('teams')
-          .select('id, name, slug, short_code')
+          .select('id, name, slug, short_code, logo_url')
           .eq(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug) ? 'id' : 'slug', slug)
           .single();
 
@@ -70,6 +71,7 @@ export function useTeamDetail(slug: string) {
           name: teamRow.name,
           slug: teamRow.slug,
           shortCode: teamRow.short_code ?? '',
+          logoUrl: teamRow.logo_url ?? null,
         });
 
         // Roster: current players, each with the games they are entered for.
