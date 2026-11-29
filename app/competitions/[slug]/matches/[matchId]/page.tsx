@@ -77,36 +77,15 @@ export default function MatchDetailPage({
 		match && score
 			? match.status === 'completed'
 				? (() => {
-						const winnerName =
-							score.home_maps_won > score.away_maps_won
-								? match.team_home?.name
-								: score.home_maps_won < score.away_maps_won
-									? match.team_away?.name
-									: score.home_current_score >
-										  score.away_current_score
-										? match.team_home?.name
-										: match.team_away?.name;
-
-						const loserName =
-							winnerName === match.team_home?.name
-								? match.team_away?.name
-								: match.team_home?.name;
-
-						const winnerScore =
-							winnerName === match.team_home?.name
-								? score.home_maps_won ||
-									score.home_current_score
-								: score.away_maps_won ||
-									score.away_current_score;
-
-						const loserScore =
-							winnerName === match.team_home?.name
-								? score.away_maps_won ||
-									score.away_current_score
-								: score.home_maps_won ||
-									score.home_current_score;
-
-						return `${winnerName} defeated ${loserName} ${winnerScore} – ${loserScore} in official competition.`;
+						// Series show games won, single matches show the score
+						const isSeries = match.best_of > 1;
+						const hs = isSeries ? score.home_maps_won || 0 : score.home_current_score || 0;
+						const as = isSeries ? score.away_maps_won || 0 : score.away_current_score || 0;
+						const home = match.team_home?.name ?? 'Home';
+						const away = match.team_away?.name ?? 'Away';
+						if (hs === as) return `${home} and ${away} drew ${hs} – ${as} in official competition.`;
+						const homeWon = hs > as;
+						return `${homeWon ? home : away} defeated ${homeWon ? away : home} ${Math.max(hs, as)} – ${Math.min(hs, as)} in official competition.`;
 					})()
 				: 'Match broadcast live in progress. Syncing realtime telemetry.'
 			: '';
