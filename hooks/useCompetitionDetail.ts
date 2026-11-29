@@ -56,6 +56,7 @@ export interface ParticipantTeam {
     id: string;
     name: string;
     shortCode: string;
+    logoUrl: string | null;
 }
 
 function one<T>(value: T | T[] | null | undefined): T | null {
@@ -212,14 +213,14 @@ export function useCompetitionDetail(slug: string) {
         // Registered teams
         const { data: regs } = await supabase
             .from('comp_registrations')
-            .select('teams(id, name, short_code)')
+            .select('teams(id, name, short_code, logo_url)')
             .eq('comp_instance_id', instance.id)
             .eq('status', 'approved');
 
         const teams: ParticipantTeam[] = (regs ?? [])
-            .map((r: { teams: { id: string; name: string; short_code: string | null } | { id: string; name: string; short_code: string | null }[] | null }) => one(r.teams))
+            .map((r: { teams: { id: string; name: string; short_code: string | null; logo_url: string | null } | { id: string; name: string; short_code: string | null; logo_url: string | null }[] | null }) => one(r.teams))
             .filter(Boolean)
-            .map((t) => ({ id: t!.id, name: t!.name, shortCode: t!.short_code ?? '' }));
+            .map((t) => ({ id: t!.id, name: t!.name, shortCode: t!.short_code ?? '', logoUrl: t!.logo_url ?? null }));
         setParticipants(teams);
 
         // Matches — scheduled/delayed/live go to schedule, completed go to results

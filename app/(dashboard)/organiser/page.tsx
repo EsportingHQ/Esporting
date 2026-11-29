@@ -91,10 +91,10 @@ export default async function OrganiserPage() {
 				</div>
 				<div className="flex items-center gap-2">
 					<Link
-						href="/organiser/friendlies/new"
+						href="/organiser/friendlies"
 						className="border border-border-strong hover:border-accent-readout text-text-primary font-display font-black text-xs uppercase tracking-wider px-4 py-2.5 rounded transition-all cursor-pointer"
 					>
-						+ FRIENDLY
+						FRIENDLIES
 					</Link>
 					<Link
 						href="/organiser/competitions/new"

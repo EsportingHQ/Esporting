@@ -308,9 +308,17 @@ export default function CompetitionDetailPage({
 										>
 											<Link
 												href={`/teams/${team.id}`}
-												className="font-medium hover:underline hover:text-accent-primary"
+												className="font-medium hover:underline hover:text-accent-primary flex items-center gap-2 min-w-0"
 											>
-												{team.name}
+												<span className="w-5 h-5 shrink-0 overflow-hidden rounded bg-bg-surface border border-border-line flex items-center justify-center text-[8px] font-black text-text-muted">
+													{team.logoUrl ? (
+														// eslint-disable-next-line @next/next/no-img-element
+														<img src={team.logoUrl} alt="" className="w-full h-full object-cover" />
+													) : (
+														(team.shortCode || team.name.slice(0, 2)).slice(0, 3).toUpperCase()
+													)}
+												</span>
+												<span className="truncate">{team.name}</span>
 											</Link>
 											<span className="text-[9px] font-data text-text-muted">
 												{team.shortCode}

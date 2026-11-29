@@ -20,6 +20,7 @@ export interface PlayerAssignment {
   teamId: string;
   teamName: string;
   teamSlug: string;
+  teamLogo: string | null;
   gameId: string;
   gameName: string;
 }
@@ -47,6 +48,7 @@ export interface PlayerDetail {
   displayName: string;
   teamName: string | null;
   teamSlug: string | null;
+  teamLogo: string | null;
   avatarUrl: string | null;
   bio: string | null;
   stats: { label: string; value: string; mvp?: 'match' | 'map' }[];
@@ -62,7 +64,7 @@ interface RawAssignment {
   team_id: string;
   game_title_id: string;
   assigned_at: string | null;
-  teams: { id: string; name: string; slug: string } | { id: string; name: string; slug: string }[] | null;
+  teams: { id: string; name: string; slug: string; logo_url: string | null } | { id: string; name: string; slug: string; logo_url: string | null }[] | null;
   game_titles: { name: string } | { name: string }[] | null;
   comp_instances: { name: string; slug: string; status: string; kind?: string } | { name: string; slug: string; status: string; kind?: string }[] | null;
 }
@@ -117,7 +119,7 @@ export function usePlayerDetail(id: string) {
         const { data: assignRows } = await supabase
           .from('player_game_assignments')
           .select(
-            'comp_instance_id, team_id, game_title_id, assigned_at, teams(id, name, slug), game_titles(name), comp_instances(name, slug, status, kind)',
+            'comp_instance_id, team_id, game_title_id, assigned_at, teams(id, name, slug, logo_url), game_titles(name), comp_instances(name, slug, status, kind)',
           )
           .eq('player_id', playerRow.id)
           .order('assigned_at', { ascending: false });
@@ -135,6 +137,7 @@ export function usePlayerDetail(id: string) {
               teamId: team.id,
               teamName: team.name,
               teamSlug: team.slug,
+              teamLogo: team.logo_url ?? null,
               gameId: a.game_title_id,
               gameName: one(a.game_titles)?.name ?? 'Game',
             },
@@ -267,6 +270,7 @@ export function usePlayerDetail(id: string) {
           displayName: playerRow.real_name ?? playerRow.gamertag,
           teamName: current?.teamName ?? null,
           teamSlug: current?.teamSlug ?? null,
+          teamLogo: current?.teamLogo ?? null,
           avatarUrl: playerRow.avatar_url,
           bio: null,
           stats: playerStats(entries, { match: matchMvps, map: mapMvps }, 'all'),

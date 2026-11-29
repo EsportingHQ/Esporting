@@ -98,7 +98,12 @@ export function PlayerDetailClient({ id }: { id: string }) {
 										href={`/teams/${player.teamSlug}`}
 										className="inline-flex items-center gap-2 bg-bg-void hover:bg-bg-void/50 border border-border-line px-3 py-1.5 rounded transition-colors text-xs font-body"
 									>
-										<Shield className="w-4 h-4 text-text-muted" />
+										{player.teamLogo ? (
+											// eslint-disable-next-line @next/next/no-img-element
+											<img src={player.teamLogo} alt="" className="w-5 h-5 rounded object-cover" />
+										) : (
+											<Shield className="w-4 h-4 text-text-muted" />
+										)}
 										<span className="font-medium text-text-primary uppercase">
 											{player.teamName ?? 'Unassigned'}
 										</span>
@@ -172,11 +177,17 @@ export function PlayerDetailClient({ id }: { id: string }) {
 									href={`/competitions/${a.competitionSlug}`}
 									className="p-3 bg-bg-void border border-border-line rounded flex items-center justify-between text-xs hover:border-accent-readout/30 transition-colors"
 								>
-									<div>
-										<span className="block font-display font-bold text-text-primary">{a.gameName}</span>
-										<span className="text-[10px] text-text-muted">
-											{a.teamName} · {a.competitionName}
-										</span>
+									<div className="flex items-center gap-2 min-w-0">
+										{a.teamLogo && (
+											// eslint-disable-next-line @next/next/no-img-element
+											<img src={a.teamLogo} alt="" className="w-7 h-7 rounded object-cover shrink-0" />
+										)}
+										<div className="min-w-0">
+											<span className="block font-display font-bold text-text-primary">{a.gameName}</span>
+											<span className="text-[10px] text-text-muted">
+												{a.teamName} · {a.competitionName}
+											</span>
+										</div>
 									</div>
 									<Play className="w-4 h-4 text-accent-readout shrink-0 ml-2" />
 								</Link>

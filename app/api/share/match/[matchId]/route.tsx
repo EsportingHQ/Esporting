@@ -32,28 +32,31 @@ export async function GET(req: Request, { params }: { params: Promise<{ matchId:
 	const H = story ? 1920 : 1080;
 
 	const supabase = createClient(await cookies());
+	// Plain one-table lookups, so a single bad relationship can never break the whole image
 	const { data: m, error: mErr } = await supabase
 		.from('matches')
-		.select(
-			`id, status, scheduled_at, ended_at, best_of, home_maps_won, away_maps_won, team_home_id, team_away_id,
-			 home_team:teams!matches_team_home_id_fkey(id, name, short_code, logo_url),
-			 away_team:teams!matches_team_away_id_fkey(id, name, short_code, logo_url),
-			 game_titles(name, game_types(slug)),
-			 comp_instances(name, region, kind),
-			 match_scores(home_current_score, away_current_score)`,
-		)
+		.select('id, status, scheduled_at, best_of, home_maps_won, away_maps_won, team_home_id, team_away_id, game_title_id, comp_instance_id')
 		.eq('id', matchId)
 		.is('deleted_at', null)
 		.maybeSingle();
-	if (mErr) console.error('share match query failed', mErr.message);
-	if (!m) return new Response('Match not found', { status: 404 });
+	if (mErr) return Response.json({ error: `match: ${mErr.message}` }, { status: 500 });
+	if (!m) return Response.json({ error: 'Match not found' }, { status: 404 });
 
-	const home = one(m.home_team as Named | Named[] | null);
-	const away = one(m.away_team as Named | Named[] | null);
-	const game = one(m.game_titles as { name: string; game_types: { slug: string } | { slug: string }[] | null } | { name: string; game_types: { slug: string } | { slug: string }[] | null }[] | null);
-	const comp = one(m.comp_instances as { name: string; region: string | null; kind: string } | { name: string; region: string | null; kind: string }[] | null);
-	const sc = one(m.match_scores as { home_current_score: number; away_current_score: number } | { home_current_score: number; away_current_score: number }[] | null);
-	const isFootball = one(game?.game_types ?? null)?.slug === 'football';
+	const teamIds = [m.team_home_id, m.team_away_id].filter(Boolean) as string[];
+	const [teamsRes, gameRes, compRes, scoreRes] = await Promise.all([
+		teamIds.length ? supabase.from('teams').select('id, name, short_code, logo_url').in('id', teamIds) : Promise.resolve({ data: [] as Named[] }),
+		supabase.from('game_titles').select('name, game_type_id').eq('id', m.game_title_id).maybeSingle(),
+		supabase.from('comp_instances').select('name, region, kind').eq('id', m.comp_instance_id).maybeSingle(),
+		supabase.from('match_scores').select('home_current_score, away_current_score').eq('match_id', matchId).maybeSingle(),
+	]);
+	const teamList = (teamsRes.data ?? []) as Named[];
+	const home = teamList.find((t) => t.id === m.team_home_id) ?? null;
+	const away = teamList.find((t) => t.id === m.team_away_id) ?? null;
+	const game = gameRes.data as { name: string; game_type_id: number } | null;
+	const comp = compRes.data as { name: string; region: string | null; kind: string } | null;
+	const sc = scoreRes.data as { home_current_score: number; away_current_score: number } | null;
+	const typeRes = game ? await supabase.from('game_types').select('slug').eq('id', game.game_type_id).maybeSingle() : { data: null };
+	const isFootball = (typeRes.data as { slug: string } | null)?.slug === 'football';
 	const series = m.best_of > 1;
 	const hs = series ? (m.home_maps_won ?? 0) : (sc?.home_current_score ?? 0);
 	const as = series ? (m.away_maps_won ?? 0) : (sc?.away_current_score ?? 0);
@@ -90,7 +93,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ matchId:
 		<div style={{ display: 'flex', width: 260, height: 260, borderRadius: 40, background: '#17171C', border: '2px solid #2A2A32', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
 			{src ? (
 				// eslint-disable-next-line @next/next/no-img-element
-				<img src={src} width={260} height={260} style={{ objectFit: 'cover' }} alt="" />
+				<img src={src} width={256} height={256} style={{ objectFit: 'cover', borderRadius: 38 }} alt="" />
 			) : (
 				<div style={{ display: 'flex', fontSize: 90, color: '#8A8A96' }}>{(code || name).slice(0, 3).toUpperCase()}</div>
 			)}
@@ -111,6 +114,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ matchId:
 		</div>
 	);
 
+	try {
 	return new ImageResponse(
 		(
 			<div style={{ width: W, height: H, display: 'flex', flexDirection: 'column', background: '#0B0B0D', color: '#FFFFFF', padding: 64, justifyContent: 'space-between' }}>
@@ -160,4 +164,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ matchId:
 			},
 		},
 	);
+	} catch (e) {
+		return Response.json({ error: `image: ${(e as Error).message}` }, { status: 500 });
+	}
 }
