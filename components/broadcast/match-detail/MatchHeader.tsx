@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { RedCards } from '../match-card';
+import { ShareMatch } from './ShareMatch';
 import { StatusDot } from '../StatusDot';
 import { EventBadge } from '../event-badge';
 import { ScoreFlash } from '../ScoreFlash';
@@ -71,6 +72,7 @@ export function MatchHeader({ match, score, slug, connectionStatus, recapString,
               <span className="uppercase">{connectionStatus}</span>
             </span>
             <EventBadge status={match.status} football={isFootball} />
+            {!isBR && <ShareMatch matchId={match.id} />}
           </div>
         </div>
       </div>
