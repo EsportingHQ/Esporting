@@ -8,7 +8,7 @@ import TurnstileWidget from '@/components/ui/TurnstileWidget';
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
   const params = await searchParams;
 
@@ -49,6 +49,7 @@ export default async function LoginPage({
 
         {/* Form */}
         <form className="bg-bg-surface border border-border-line rounded p-8 space-y-5">
+          <input type="hidden" name="next" value={params.next ?? ''} />
           <div>
             <label
               htmlFor="email"

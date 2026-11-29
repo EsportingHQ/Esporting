@@ -158,6 +158,14 @@ export default function CompetitionDetailPage({
 							{competition.description ??
 								'Live competition data from EsportingHQ.'}
 						</p>
+						{competition.status === 'registration' && (
+							<Link
+								href={`/competitions/${competition.slug}/register`}
+								className="inline-block bg-accent-readout hover:bg-accent-readout/80 text-bg-void font-display font-black text-xs uppercase tracking-wider px-4 py-2 rounded"
+							>
+								Register your team
+							</Link>
+						)}
 						</div>
 					</div>
 

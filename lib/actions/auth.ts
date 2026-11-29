@@ -23,6 +23,9 @@ export async function login(formData: FormData) {
     redirect('/login?error=Invalid+email+or+password');
   }
 
+  // Come back to the page the person was on (only same-site paths)
+  const next = ((formData.get('next') as string) ?? '').trim();
+  if (next.startsWith('/') && !next.startsWith('//')) redirect(next);
   redirect('/dashboard-redirect');
 }
 

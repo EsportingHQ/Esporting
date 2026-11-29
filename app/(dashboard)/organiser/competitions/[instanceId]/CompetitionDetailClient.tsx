@@ -22,6 +22,7 @@ import MatchRemoveActions from '../../MatchRemoveActions';
 import RosterHistory from '@/components/RosterHistory';
 import type { RescheduleItem } from '../../rescheduleQueue';
 import BulkImportPanel from './BulkImportPanel';
+import RegistrationRequests from './RegistrationRequests';
 import LogoUpload from '@/components/ui/LogoUpload';
 
 type GameTitleWrap = {
@@ -507,6 +508,17 @@ export default function CompetitionDetailClient({
 						</button>
 						</div>
 					</div>
+
+					<RegistrationRequests
+						compId={instance.id}
+						gameNames={Object.fromEntries(
+							gameTitles
+								.map((g) => g.game_titles)
+								.filter((g): g is NonNullable<typeof g> => !!g)
+								.map((g) => [g.id, g.name]),
+						)}
+						onChanged={refreshRegistrations}
+					/>
 
 					{showBulk && (
 						<BulkImportPanel
