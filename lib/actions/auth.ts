@@ -36,10 +36,14 @@ export async function signup(_prev: AuthState, formData: FormData): Promise<Auth
   const password    = (formData.get('password') as string) ?? '';
   const confirm     = (formData.get('confirm_password') as string) ?? '';
   const displayName = ((formData.get('display_name') as string) ?? '').trim();
-  const wantsTO     = formData.get('is_organiser') === 'on';
+  const accountType = ((formData.get('account_type') as string) ?? '').trim();
+  const wantsTO     = accountType === 'organiser';
 
   if (!email || !password || !displayName) {
     return { error: 'Name, email and password are required' };
+  }
+  if (!['gamer', 'team_owner', 'fan', 'organiser'].includes(accountType)) {
+    return { error: 'Choose what best describes you' };
   }
   if (password.length < 8) {
     return { error: 'Password must be at least 8 characters' };
@@ -60,7 +64,7 @@ export async function signup(_prev: AuthState, formData: FormData): Promise<Auth
     password,
     options: {
       captchaToken,
-      data: { display_name: displayName, wants_organiser: wantsTO },
+      data: { display_name: displayName, account_type: accountType, wants_organiser: wantsTO },
       emailRedirectTo: origin ? `${origin}/callback` : undefined,
     },
   });

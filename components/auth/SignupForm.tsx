@@ -17,7 +17,7 @@ export default function SignupForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [organiser, setOrganiser] = useState(false);
+  const [type, setType] = useState('');
   const [attempt, setAttempt] = useState(0);
 
   return (
@@ -56,13 +56,19 @@ export default function SignupForm() {
           <PasswordInput id="confirm_password" name="confirm_password" minLength={8} autoComplete="new-password" placeholder="Type it again"
             value={confirm} onChange={setConfirm} className={field} />
         </div>
-        <label className="flex items-start gap-3 text-xs text-text-muted font-body leading-relaxed cursor-pointer">
-          <input type="checkbox" name="is_organiser" className="mt-0.5" checked={organiser} onChange={(e) => setOrganiser(e.target.checked)} />
-          <span>
-            I run tournaments and want to apply as a Tournament Organiser. Organisers are checked and approved by
-            Esporting before they can create competitions.
-          </span>
-        </label>
+        <div>
+          <label htmlFor="account_type" className={label}>What best describes you?</label>
+          <select id="account_type" name="account_type" required value={type} onChange={(e) => setType(e.target.value)} className={field}>
+            <option value="" disabled>Select one</option>
+            <option value="gamer">Gamer / Player</option>
+            <option value="team_owner">Team owner</option>
+            <option value="fan">Esports fan</option>
+            <option value="organiser">Tournament organiser</option>
+          </select>
+          <p className="text-[11px] text-text-muted/70 mt-1.5 font-body">
+            This is set when you sign up. Organisers are checked and approved by Esporting before they can create competitions.
+          </p>
+        </div>
         <TurnstileWidget key={attempt} />
         <button type="submit" disabled={pending}
           className="w-full bg-accent-readout hover:bg-accent-readout/80 disabled:opacity-60 text-bg-void font-display font-black rounded px-4 py-2.5 text-sm uppercase tracking-widest transition-colors focus:outline-none">

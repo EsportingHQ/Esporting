@@ -12,6 +12,10 @@ export default async function AccountPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
+  const { data: prof } = await supabase.from('profiles').select('account_type').eq('id', user.id).maybeSingle();
+  const accountType = (prof?.account_type as string | null) ?? (user.user_metadata?.wants_organiser === true ? 'organiser' : null);
+  const typeLabel: Record<string, string> = { gamer: 'Gamer / Player', team_owner: 'Team owner', fan: 'Esports fan', organiser: 'Tournament organiser' };
+
   const { data: apps } = await supabase
     .from('organiser_applications')
     .select('status, org_name, review_note')
@@ -30,8 +34,22 @@ export default async function AccountPage() {
             Welcome, {name}
           </h1>
           <p className="text-xs text-text-muted font-body mt-1">{user.email}</p>
+          {accountType && (
+            <p className="text-[11px] font-data uppercase tracking-wider text-accent-readout mt-2">
+              {typeLabel[accountType] ?? accountType}
+            </p>
+          )}
         </div>
 
+        <div className="bg-bg-surface border border-border-line rounded p-5 space-y-2">
+          <p className="font-display font-bold text-xs uppercase tracking-wider text-text-muted">Your profile</p>
+          <p className="text-xs text-text-muted leading-relaxed">
+            This is your basic profile. Game details, teams and stats will appear here as we add them.
+            To use EsportingHQ as a different type, create a new account with a different email address.
+          </p>
+        </div>
+
+        {accountType === 'organiser' && (
         <div className="bg-bg-surface border border-border-line rounded p-5 space-y-3">
           <p className="font-display font-bold text-xs uppercase tracking-wider text-text-muted">
             Tournament Organiser
@@ -60,6 +78,7 @@ export default async function AccountPage() {
             {app?.status === 'pending' ? 'View or update application' : 'Apply as organiser'}
           </Link>
         </div>
+        )}
 
         <div className="flex items-center justify-between text-xs">
           <Link href="/feed" className="text-accent-readout">Live scores</Link>

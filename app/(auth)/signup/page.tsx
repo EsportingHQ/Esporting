@@ -43,7 +43,7 @@ export default async function SignupPage({
             <p className="text-xs text-text-muted leading-relaxed">
               We sent you a confirmation link. Open it, then sign in.
               {params.to
-                ? ' After signing in, go to Apply as organiser to send your application.'
+                ? ' After you confirm and sign in, you will go straight to your organiser application.'
                 : ''}
             </p>
             <Link href="/login" className="inline-block text-xs text-accent-readout">

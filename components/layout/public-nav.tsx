@@ -5,7 +5,7 @@ import NextLink from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useFavorites } from '@/hooks/useFavorites';
 import Image from 'next/image';
-import { Star, Menu, X, Bell } from 'lucide-react';
+import { Star, Menu, X, Bell, User } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { createClient } from '@/lib/supabase/client';
 
@@ -16,13 +16,24 @@ export function PublicNav() {
   // When someone is signed in, the header button becomes DASHBOARD and sends them
   // to the right dashboard for their role (admin, organiser or contributor).
   const [signedIn, setSignedIn] = useState(false);
+  // Only admins, organisers and contributors have a dashboard. Everyone else gets a profile icon.
+  const [isStaff, setIsStaff] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) =>
-      setSignedIn(Boolean(session)),
-    );
+    const check = async (uid: string | null) => {
+      setSignedIn(Boolean(uid));
+      if (!uid) return setIsStaff(false);
+      const { data } = await supabase
+        .from('user_role_assignments')
+        .select('roles(name)')
+        .eq('user_id', uid)
+        .is('revoked_at', null);
+      const names = ((data as unknown as { roles: { name: string } | null }[]) ?? []).map((r) => r.roles?.name);
+      setIsStaff(names.some((n) => n === 'super_admin' || n === 'organiser' || n === 'contributor'));
+    };
+    supabase.auth.getSession().then(({ data }) => check(data.session?.user.id ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => check(session?.user.id ?? null));
     return () => sub.subscription.unsubscribe();
   }, []);
 
@@ -116,12 +127,24 @@ export function PublicNav() {
             <ThemeToggle />
 
             {/* Launch App / Dashboard Link */}
-            <NextLink
-              href={signedIn ? '/dashboard-redirect' : '/signup'}
-              className="hidden sm:inline-flex items-center justify-center btn-primary px-5 py-2.5 text-xs font-display font-bold tracking-wider rounded-xl min-h-[42px]"
-            >
-              {signedIn ? 'DASHBOARD' : 'SIGN UP / LOGIN'}
-            </NextLink>
+            {signedIn && (
+              <NextLink
+                href="/account"
+                title="My profile"
+                aria-label="My profile"
+                className="p-2.5 rounded-xl border border-text-primary/[0.08] bg-text-primary/[0.03] hover:bg-text-primary/[0.08] hover:border-accent-primary/40 text-text-muted hover:text-text-primary transition-all duration-200 focus-ring min-h-[42px] min-w-[42px] flex items-center justify-center shadow-sm"
+              >
+                <User className="w-4 h-4" />
+              </NextLink>
+            )}
+            {(!signedIn || isStaff) && (
+              <NextLink
+                href={signedIn ? '/dashboard-redirect' : '/signup'}
+                className="hidden sm:inline-flex items-center justify-center btn-primary px-5 py-2.5 text-xs font-display font-bold tracking-wider rounded-xl min-h-[42px]"
+              >
+                {signedIn ? 'DASHBOARD' : 'SIGN UP / LOGIN'}
+              </NextLink>
+            )}
 
             {/* Mobile Menu Toggle Button */}
             <button
@@ -180,13 +203,24 @@ export function PublicNav() {
             );
           })}
 
-          <NextLink
-            href={signedIn ? '/dashboard-redirect' : '/signup'}
-            onClick={() => setMobileMenuOpen(false)}
-            className={`flex items-center justify-center py-3.5 mt-4 btn-primary rounded-xl font-bold text-white text-xs tracking-wider uppercase min-h-[44px]`}
-          >
-            {signedIn ? 'DASHBOARD' : 'SIGN UP / LOGIN'}
-          </NextLink>
+          {signedIn && (
+            <NextLink
+              href="/account"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-center gap-2 py-3.5 mt-4 rounded-xl border border-text-primary/[0.08] text-text-primary text-xs font-bold tracking-wider uppercase min-h-[44px]"
+            >
+              <User className="w-4 h-4" /> MY PROFILE
+            </NextLink>
+          )}
+          {(!signedIn || isStaff) && (
+            <NextLink
+              href={signedIn ? '/dashboard-redirect' : '/signup'}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`flex items-center justify-center py-3.5 mt-4 btn-primary rounded-xl font-bold text-white text-xs tracking-wider uppercase min-h-[44px]`}
+            >
+              {signedIn ? 'DASHBOARD' : 'SIGN UP / LOGIN'}
+            </NextLink>
+          )}
         </div>
       </div>
     </>

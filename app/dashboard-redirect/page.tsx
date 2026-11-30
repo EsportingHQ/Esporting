@@ -37,10 +37,18 @@ export default async function DashboardRedirectPage() {
 		redirect('/contributor');
 	}
 
-	// Signed in with no role yet: send people who said they run tournaments
-	// straight to the organiser application, everyone else to their account page.
-	if (user.user_metadata?.wants_organiser === true) {
+	// Players, team owners and fans have no dashboard: they go to the live feed.
+	// People who signed up as organisers (not yet approved) go to their application.
+	const { data: prof } = await supabase
+		.from('profiles')
+		.select('account_type')
+		.eq('id', user.id)
+		.maybeSingle();
+	if (
+		prof?.account_type === 'organiser' ||
+		(!prof?.account_type && user.user_metadata?.wants_organiser === true)
+	) {
 		redirect('/apply-organiser');
 	}
-	redirect('/account');
+	redirect('/');
 }
