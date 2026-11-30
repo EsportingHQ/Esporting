@@ -122,7 +122,7 @@ export default function InviteOrganiserClient({ existingOrganisers }: Props) {
           <div className="relative">
             <User className="absolute left-3 top-3 w-4 h-4 text-text-muted/50" />
             <input
-              placeholder="e.g. Gbolahan Adekunle"
+              placeholder="e.g. John Doe"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               className="w-full bg-bg-void border border-border-line rounded pl-10 pr-4 py-2 text-sm text-text-primary placeholder-text-muted/30 focus:outline-none focus:border-accent-readout transition-colors"
