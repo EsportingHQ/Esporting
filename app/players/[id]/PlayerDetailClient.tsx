@@ -5,13 +5,13 @@ import Link from 'next/link';
 import { Modal, modalButton } from '@/components/ui/Modal';
 import { PublicNav } from '@/components/layout/public-nav';
 import FormSection from '@/components/profile/FormSection';
-import { Shield, Play, Flame } from 'lucide-react';
+import { Shield, Play, Flame, History } from 'lucide-react';
 import { usePlayerDetail, playerStats, type MvpEntry } from '@/hooks/usePlayerDetail';
 import ScopeFilter from '@/components/profile/ScopeFilter';
 import { inScope, sortNewestFirst, type MatchScope } from '@/lib/profile-form';
 
 export function PlayerDetailClient({ id }: { id: string }) {
-	const { player, assignments, form: allForm, mvps: allMvps, isLoading, notFound, error } =
+	const { player, assignments, teamHistory, form: allForm, mvps: allMvps, isLoading, notFound, error } =
 		usePlayerDetail(id);
 	const [openMvp, setOpenMvp] = useState<'match' | 'map' | null>(null);
 	const [scope, setScope] = useState<MatchScope>('all');
@@ -159,6 +159,55 @@ export function PlayerDetailClient({ id }: { id: string }) {
 
 				{/* Sidebar right: Game assignments */}
 				<section className="space-y-6">
+					<div className="bg-bg-surface border border-border-line rounded p-4 space-y-4">
+						<div className="flex items-center gap-2 border-b border-border-line pb-2">
+							<History className="w-4 h-4 text-accent-readout" />
+							<h3 className="font-display font-bold text-sm tracking-wider uppercase">
+								TEAM HISTORY
+							</h3>
+						</div>
+						{teamHistory.length === 0 ? (
+							<p className="text-xs text-text-muted font-body">No team history yet.</p>
+						) : (
+							<ol className="space-y-3 font-body">
+								{teamHistory.map((t, i) => {
+									const fmt = (d: string) =>
+										new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+									return (
+										<li key={`${t.teamId}-${t.joinedAt}-${i}`}>
+											<Link
+												href={`/teams/${t.teamSlug}`}
+												className="p-3 bg-bg-void border border-border-line rounded flex items-center gap-3 text-xs hover:border-accent-readout/30 transition-colors"
+											>
+												{t.teamLogo ? (
+													// eslint-disable-next-line @next/next/no-img-element
+													<img src={t.teamLogo} alt="" className="w-8 h-8 rounded object-cover shrink-0" />
+												) : (
+													<Shield className="w-8 h-8 text-text-muted shrink-0" />
+												)}
+												<div className="min-w-0 flex-1">
+													<span className="block font-display font-bold text-text-primary truncate">{t.teamName}</span>
+													<span className="text-[10px] text-text-muted">
+														{t.role} · {fmt(t.joinedAt)} – {t.leftAt ? fmt(t.leftAt) : 'Present'}
+													</span>
+												</div>
+												<span
+													className={`text-[9px] font-display font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${
+														t.leftAt
+															? 'border-border-line text-text-muted'
+															: 'border-accent-readout/40 text-accent-readout'
+													}`}
+												>
+													{t.leftAt ? 'Past' : 'Current'}
+												</span>
+											</Link>
+										</li>
+									);
+								})}
+							</ol>
+						)}
+					</div>
+
 					<div className="bg-bg-surface border border-border-line rounded p-4 space-y-4">
 						<div className="flex items-center gap-2 border-b border-border-line pb-2">
 							<Flame className="w-4 h-4 text-accent-signal" />

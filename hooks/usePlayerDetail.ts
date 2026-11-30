@@ -25,6 +25,17 @@ export interface PlayerAssignment {
   gameName: string;
 }
 
+// One spell on a team (from the roster history). left is null while they are still there.
+export interface TeamSpell {
+  teamId: string;
+  teamName: string;
+  teamSlug: string;
+  teamLogo: string | null;
+  role: string;
+  joinedAt: string;
+  leftAt: string | null;
+}
+
 // One MVP award, with where it came from (the map and mode are already known from the match setup)
 export interface MvpEntry {
   id: string;
@@ -89,6 +100,7 @@ export function playerStats(
 export function usePlayerDetail(id: string) {
   const [player, setPlayer] = useState<PlayerDetail | null>(null);
   const [assignments, setAssignments] = useState<PlayerAssignment[]>([]);
+  const [teamHistory, setTeamHistory] = useState<TeamSpell[]>([]);
   const [form, setForm] = useState<FormEntry[]>([]);
   const [mvps, setMvps] = useState<{ match: MvpEntry[]; map: MvpEntry[] }>({ match: [], map: [] });
   const [isLoading, setIsLoading] = useState(true);
@@ -263,7 +275,27 @@ export function usePlayerDetail(id: string) {
         });
         setMvps({ match: matchMvps, map: mapMvps });
 
-        const current = mapped[0] ?? null;
+        // Team history: every roster spell, newest first. The same player (matched by gamertag) added to
+        // another team gets a new spell here, and the earlier teams stay listed as past.
+        const { data: spellRows } = await supabase
+          .from('team_rosters')
+          .select('role, joined_at, left_at, teams(id, name, slug, logo_url)')
+          .eq('player_id', playerRow.id)
+          .order('joined_at', { ascending: false });
+        const spells: TeamSpell[] = ((spellRows ?? []) as unknown as {
+          role: string; joined_at: string; left_at: string | null;
+          teams: { id: string; name: string; slug: string; logo_url: string | null } | { id: string; name: string; slug: string; logo_url: string | null }[] | null;
+        }[]).flatMap((r) => {
+          const t = one(r.teams);
+          if (!t) return [];
+          return [{ teamId: t.id, teamName: t.name, teamSlug: t.slug, teamLogo: t.logo_url ?? null, role: r.role, joinedAt: r.joined_at, leftAt: r.left_at }];
+        });
+        setTeamHistory(spells);
+
+        const currentSpell = spells.find((x) => x.leftAt === null) ?? null;
+        const current = currentSpell
+          ? { teamName: currentSpell.teamName, teamSlug: currentSpell.teamSlug, teamLogo: currentSpell.teamLogo }
+          : spells.length > 0 ? null : (mapped[0] ?? null);
         setPlayer({
           id: playerRow.id,
           username: playerRow.gamertag,
@@ -285,5 +317,5 @@ export function usePlayerDetail(id: string) {
     void load();
   }, [id]);
 
-  return { player, assignments, form, mvps, isLoading, notFound, error };
+  return { player, assignments, teamHistory, form, mvps, isLoading, notFound, error };
 }
