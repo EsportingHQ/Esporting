@@ -5,12 +5,14 @@ import { cookies } from 'next/headers';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-export async function login(formData: FormData) {
+export type AuthState = { error?: string } | null;
+
+export async function login(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const email    = formData.get('email') as string;
   const password = formData.get('password') as string;
 
   if (!email || !password) {
-    redirect('/login?error=Email+and+password+are+required');
+    return { error: 'Email and password are required' };
   }
 
   const cookieStore = await cookies();
@@ -20,7 +22,7 @@ export async function login(formData: FormData) {
   const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } });
 
   if (error) {
-    redirect('/login?error=Invalid+email+or+password');
+    return { error: 'Invalid email or password' };
   }
 
   // Come back to the page the person was on (only same-site paths)
@@ -29,7 +31,7 @@ export async function login(formData: FormData) {
   redirect('/dashboard-redirect');
 }
 
-export async function signup(formData: FormData) {
+export async function signup(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const email       = ((formData.get('email') as string) ?? '').trim();
   const password    = (formData.get('password') as string) ?? '';
   const confirm     = (formData.get('confirm_password') as string) ?? '';
@@ -37,14 +39,14 @@ export async function signup(formData: FormData) {
   const wantsTO     = formData.get('is_organiser') === 'on';
 
   if (!email || !password || !displayName) {
-    redirect('/signup?error=' + encodeURIComponent('Name, email and password are required'));
+    return { error: 'Name, email and password are required' };
   }
   if (password.length < 8) {
-    redirect('/signup?error=' + encodeURIComponent('Password must be at least 8 characters'));
+    return { error: 'Password must be at least 8 characters' };
   }
 
   if (password !== confirm) {
-    redirect('/signup?error=' + encodeURIComponent('Passwords do not match'));
+    return { error: 'Passwords do not match' };
   }
 
   const cookieStore = await cookies();
@@ -64,7 +66,7 @@ export async function signup(formData: FormData) {
   });
 
   if (error) {
-    redirect('/signup?error=' + encodeURIComponent(error.message));
+    return { error: error.message };
   }
 
   // Signed in straight away (email confirmation switched off)

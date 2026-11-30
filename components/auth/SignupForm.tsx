@@ -1,0 +1,74 @@
+'use client';
+
+import { useActionState, useState, startTransition } from 'react';
+import { signup, type AuthState } from '@/lib/actions/auth';
+import PasswordInput from '@/components/ui/PasswordInput';
+import TurnstileWidget from '@/components/ui/TurnstileWidget';
+
+const field =
+  'w-full bg-bg-void border border-border-line rounded px-4 py-2.5 text-text-primary placeholder-text-muted/40 focus:outline-none focus:border-accent-readout text-sm font-body transition-colors';
+const label =
+  'block text-xs font-display font-bold text-text-muted mb-1.5 uppercase tracking-wider';
+
+/** Inputs are controlled and the form is submitted by hand, so a failed attempt never clears what was typed. */
+export default function SignupForm() {
+  const [state, run, pending] = useActionState<AuthState, FormData>(signup, null);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [organiser, setOrganiser] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  return (
+    <>
+      {state?.error && (
+        <div className="bg-state-alert/10 border border-state-alert/30 text-state-alert rounded px-4 py-3 mb-6 text-xs font-body">
+          {state.error}
+        </div>
+      )}
+      <form
+        className="bg-bg-surface border border-border-line rounded p-8 space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget);
+          startTransition(() => run(fd));
+          setAttempt((n) => n + 1);
+        }}
+      >
+        <div>
+          <label htmlFor="display_name" className={label}>Your name</label>
+          <input id="display_name" name="display_name" required autoComplete="name"
+            value={name} onChange={(e) => setName(e.target.value)} className={field} />
+        </div>
+        <div>
+          <label htmlFor="email" className={label}>Email address</label>
+          <input id="email" name="email" type="email" required autoComplete="email" placeholder="you@example.com"
+            value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
+        </div>
+        <div>
+          <label htmlFor="password" className={label}>Password</label>
+          <PasswordInput id="password" name="password" minLength={8} autoComplete="new-password" placeholder="At least 8 characters"
+            value={password} onChange={setPassword} className={field} />
+        </div>
+        <div>
+          <label htmlFor="confirm_password" className={label}>Confirm password</label>
+          <PasswordInput id="confirm_password" name="confirm_password" minLength={8} autoComplete="new-password" placeholder="Type it again"
+            value={confirm} onChange={setConfirm} className={field} />
+        </div>
+        <label className="flex items-start gap-3 text-xs text-text-muted font-body leading-relaxed cursor-pointer">
+          <input type="checkbox" name="is_organiser" className="mt-0.5" checked={organiser} onChange={(e) => setOrganiser(e.target.checked)} />
+          <span>
+            I run tournaments and want to apply as a Tournament Organiser. Organisers are checked and approved by
+            Esporting before they can create competitions.
+          </span>
+        </label>
+        <TurnstileWidget key={attempt} />
+        <button type="submit" disabled={pending}
+          className="w-full bg-accent-readout hover:bg-accent-readout/80 disabled:opacity-60 text-bg-void font-display font-black rounded px-4 py-2.5 text-sm uppercase tracking-widest transition-colors focus:outline-none">
+          {pending ? 'Creating…' : 'Create account'}
+        </button>
+      </form>
+    </>
+  );
+}
