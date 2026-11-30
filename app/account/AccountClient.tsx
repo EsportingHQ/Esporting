@@ -45,6 +45,13 @@ export function AccountClient() {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return router.replace('/login?next=/account');
+      // Admins, organisers and contributors keep their dashboards, not this profile
+      const { data: roleRows } = await supabase
+        .from('user_role_assignments').select('roles(name)').eq('user_id', user.id).is('revoked_at', null);
+      const roleNames = ((roleRows as unknown as { roles: { name: string } | null }[]) ?? []).map((r) => r.roles?.name);
+      if (roleNames.some((n) => n === 'super_admin' || n === 'organiser' || n === 'contributor')) {
+        return router.replace('/dashboard-redirect');
+      }
       setEmail(user.email ?? '');
       const [{ data: p }, { data: apps }] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
@@ -194,7 +201,7 @@ export function AccountClient() {
 
           {type === 'organiser' && (
             <div className="bg-bg-surface border border-border-line rounded p-4 space-y-3">
-              <h3 className="font-display font-bold text-sm tracking-wider uppercase border-b border-border-line pb-2">Organiser application</h3>
+              <h3 className="font-display font-bold text-sm tracking-wider uppercase border-b border-border-line pb-2">Become a Tournament Organiser</h3>
               {app?.status === 'pending' && (
                 <p className="text-xs text-text-primary leading-relaxed">
                   Your application for <strong>{app.org_name}</strong> is waiting for review. You can update it until then.
@@ -207,7 +214,7 @@ export function AccountClient() {
               )}
               {!app && <p className="text-xs text-text-muted leading-relaxed">Send your application so Esporting can approve you before you create competitions.</p>}
               <Link href="/apply-organiser" className="inline-block bg-accent-readout text-bg-void font-display font-black text-xs uppercase tracking-wider px-4 py-2 rounded">
-                {app?.status === 'pending' ? 'View or update' : 'Apply now'}
+                {app?.status === 'pending' ? 'View or update application' : 'Apply to be a TO'}
               </Link>
             </div>
           )}

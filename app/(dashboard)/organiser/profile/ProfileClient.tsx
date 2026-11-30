@@ -38,12 +38,29 @@ export default function ProfileClient({
 	const options = ORDER.filter((t) => ORDER.indexOf(t) > ORDER.indexOf(tier)) as ('community' | 'business')[];
 	const [target, setTarget] = useState<'community' | 'business'>(options[0] ?? 'business');
 	const [org, setOrg] = useState(orgName);
+	const [savedOrg, setSavedOrg] = useState(orgName);
+	const [orgDraft, setOrgDraft] = useState(orgName);
+	const [editingOrg, setEditingOrg] = useState(false);
+	const [orgBusy, setOrgBusy] = useState(false);
+	const [orgMsg, setOrgMsg] = useState<string | null>(null);
 	const [regNo, setRegNo] = useState('');
 	const [evidence, setEvidence] = useState('');
 	const [busy, setBusy] = useState(false);
 	const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
 	const pending = requests.find((r) => r.status === 'pending');
 	const lastReviewed = requests.find((r) => r.status !== 'pending');
+
+	async function saveOrg() {
+		setOrgBusy(true);
+		setOrgMsg(null);
+		const { error } = await supabase.rpc('update_my_org_name', { p_name: orgDraft });
+		setOrgBusy(false);
+		if (error) return setOrgMsg(error.message);
+		setSavedOrg(orgDraft.trim());
+		setOrg((o) => o || orgDraft.trim());
+		setEditingOrg(false);
+		router.refresh();
+	}
 
 	async function submit(e: React.FormEvent) {
 		e.preventDefault();
@@ -70,10 +87,44 @@ export default function ProfileClient({
 				<div className="space-y-1 min-w-0">
 					<h2 className="font-display font-black text-2xl tracking-wide text-text-primary truncate">{name}</h2>
 					<p className="text-xs text-text-muted truncate">
-						{orgName ? `${orgName} · ` : ''}
+						{savedOrg ? `${savedOrg} · ` : ''}
 						{email}
 					</p>
 					<TierBadge tier={tier} />
+					{editingOrg ? (
+						<div className="pt-2 space-y-1.5">
+							<label className="text-[10px] font-display font-bold uppercase tracking-wider text-text-muted">
+								Organisation / company name
+							</label>
+							<div className="flex gap-2">
+								<input value={orgDraft} onChange={(e) => setOrgDraft(e.target.value)} maxLength={80} className={field} />
+								<button
+									type="button"
+									onClick={saveOrg}
+									disabled={orgBusy}
+									className="px-4 rounded-lg bg-accent-primary text-white font-display font-black text-xs uppercase tracking-wider disabled:opacity-50"
+								>
+									{orgBusy ? 'Saving...' : 'Save'}
+								</button>
+								<button
+									type="button"
+									onClick={() => { setEditingOrg(false); setOrgDraft(savedOrg); setOrgMsg(null); }}
+									className="px-3 rounded-lg border border-border-line text-xs text-text-muted"
+								>
+									Cancel
+								</button>
+							</div>
+							{orgMsg && <p className="text-xs text-state-loss">{orgMsg}</p>}
+						</div>
+					) : (
+						<button
+							type="button"
+							onClick={() => setEditingOrg(true)}
+							className="text-[11px] font-display font-bold uppercase tracking-wider text-accent-glow"
+						>
+							{savedOrg ? 'Edit company name' : 'Add company name'}
+						</button>
+					)}
 				</div>
 			</div>
 

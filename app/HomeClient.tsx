@@ -174,7 +174,7 @@ export default function HomeClient() {
 												if (gameParam !== 'all') {
 													const params = new URLSearchParams(searchParams.toString());
 													params.delete('game');
-													router.replace(params.toString() ? `/feed?${params.toString()}` : '/feed', { scroll: false });
+													router.replace(params.toString() ? `/?${params.toString()}` : '/', { scroll: false });
 												}
 											}}
 											className={`min-h-[36px] px-3 sm:px-3.5 rounded-xl border transition-all shrink-0 flex items-center justify-center gap-1.5 ${
@@ -223,7 +223,7 @@ export default function HomeClient() {
 															if (gameParam !== 'all') {
 																const params = new URLSearchParams(searchParams.toString());
 																params.delete('game');
-																router.replace(params.toString() ? `/feed?${params.toString()}` : '/feed', { scroll: false });
+																router.replace(params.toString() ? `/?${params.toString()}` : '/', { scroll: false });
 															}
 														}}
 														className={`w-full flex items-center justify-between px-3.5 py-2 text-xs font-semibold transition-colors text-left ${

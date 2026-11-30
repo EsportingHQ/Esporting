@@ -50,7 +50,7 @@ export function PublicNav() {
   }, [mobileMenuOpen]);
 
   const navLinks = [
-    { href: '/feed', label: 'LIVE SCORES' },
+    { href: '/', label: 'LIVE SCORES' },
     { href: '/competitions', label: 'COMPETITIONS' },
     { href: '/teams', label: 'TEAMS' },
     { href: '/favorites', label: 'FOLLOWING', badge: favorites.length },
@@ -127,7 +127,7 @@ export function PublicNav() {
             <ThemeToggle />
 
             {/* Launch App / Dashboard Link */}
-            {signedIn && (
+            {signedIn && !isStaff && (
               <NextLink
                 href="/account"
                 title="My profile"
@@ -203,7 +203,7 @@ export function PublicNav() {
             );
           })}
 
-          {signedIn && (
+          {signedIn && !isStaff && (
             <NextLink
               href="/account"
               onClick={() => setMobileMenuOpen(false)}

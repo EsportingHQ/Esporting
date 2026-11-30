@@ -12,7 +12,7 @@ export async function generateMetadata({
 	const supabase = await createClient(await cookies());
 	const { data: team } = await supabase
 		.from('teams')
-		.select('name, description')
+		.select('name')
 		.eq(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug) ? 'id' : 'slug', slug)
 		.single();
 
@@ -20,17 +20,13 @@ export async function generateMetadata({
 
 	return {
 		title: `${team.name} Esports Team`,
-		description:
-			team.description ||
-			`View matches, roster, and live results for ${team.name} on Esporting.`,
+		description: `View matches, roster, and live results for ${team.name} on Esporting.`,
 		alternates: {
 			canonical: `/teams/${slug}`,
 		},
 		openGraph: {
 			title: `${team.name} | Esporting`,
-			description:
-				team.description ||
-				`View matches, roster, and live results for ${team.name}.`,
+			description: `View matches, roster, and live results for ${team.name}.`,
 			url: `https://esportinghq.com/teams/${slug}`,
 		},
 	};

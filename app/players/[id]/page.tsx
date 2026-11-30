@@ -12,27 +12,23 @@ export async function generateMetadata({
 	const supabase = await createClient(await cookies());
 	const { data: player } = await supabase
 		.from('players')
-		.select('nickname, handle, bio')
+		.select('gamertag, real_name')
 		.eq('id', id)
 		.single();
 
 	if (!player) return { title: 'Player Not Found' };
 
-	const name = player.nickname || player.handle || 'Player';
+	const name = player.gamertag || player.real_name || 'Player';
 
 	return {
-		title: `${name} - Pro Player Profile`,
-		description:
-			player.bio ||
-			`View esports profile, match history, and stats for ${name} on Esporting.`,
+		title: `${name} Player Profile`,
+		description: `View esports profile, match history, and stats for ${name} on Esporting.`,
 		alternates: {
 			canonical: `/players/${id}`,
 		},
 		openGraph: {
 			title: `${name} | Esporting`,
-			description:
-				player.bio ||
-				`View esports profile, match history, and stats for ${name}.`,
+			description: `View esports profile, match history, and stats for ${name}.`,
 			url: `https://esportinghq.com/players/${id}`,
 		},
 	};

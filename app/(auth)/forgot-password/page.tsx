@@ -40,7 +40,11 @@ export default function ForgotPasswordPage() {
 
         {sent ? (
           <div className="bg-bg-surface border border-border-line rounded p-6 text-sm text-text-primary space-y-3">
-            <p>If an account exists for {email.trim()}, a reset link is on its way. Check your inbox and spam folder.</p>
+            <p>If an account exists for {email.trim()}, a reset link is on its way.</p>
+            <p className="bg-state-alert/10 border border-state-alert/30 text-state-alert rounded px-3 py-2 text-xs leading-relaxed">
+              Can&apos;t see it? <strong>Check your spam or junk folder</strong> and mark the email as &quot;Not spam&quot; so
+              future emails reach your inbox. It can take a minute or two to arrive.
+            </p>
             <Link href="/login" className="text-accent-readout text-xs">Back to sign in</Link>
           </div>
         ) : (

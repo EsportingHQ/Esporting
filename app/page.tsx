@@ -1,12 +1,26 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { LandingPage } from '@/components/landing/LandingPage';
+import HomeClient from './HomeClient';
 
 export const metadata: Metadata = {
-  title: 'esportinghq — Live Scores. Every Game. (Coming Soon)',
+  title: 'Live Matches & Tournament Feed',
   description:
-    "Esportinghq is the fastest way to follow competitive esports — every match, every score, tracked the moment it happens. We're getting ready to go live.",
+    'Watch live match feeds, real-time score updates, and upcoming esports fixtures.',
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    title: 'Live Matches & Tournament Feed | Esporting',
+    description:
+      'Watch live match feeds, real-time score updates, and upcoming esports fixtures.',
+    url: 'https://esportinghq.com',
+  },
 };
 
-export default function Page() {
-  return <LandingPage />;
+export default function HomePage() {
+  return (
+    <Suspense fallback={null}>
+      <HomeClient />
+    </Suspense>
+  );
 }

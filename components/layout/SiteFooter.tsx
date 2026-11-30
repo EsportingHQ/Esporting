@@ -4,8 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 
-// Pages that keep their own chrome: the landing page has its own footer,
-// and the sign-in and dashboard screens are not public pages.
+// The sign-in and dashboard screens are not public pages, so they have no footer.
 const HIDDEN_ON: string[] = ['/login', '/callback', '/dashboard-redirect', '/admin', '/organiser', '/contributor'];
 
 const SOCIALS = [
@@ -23,7 +22,7 @@ const LEGAL = [
 export function SiteFooter() {
   const pathname = usePathname() ?? '';
 
-  if (pathname === '/' || HIDDEN_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+  if (HIDDEN_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return null;
   }
 
