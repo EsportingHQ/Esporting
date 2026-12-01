@@ -270,6 +270,7 @@ export default function HomeClient() {
 											key={match.id}
 											{...match}
 											teamLinks={false}
+											showGame={!group.gameTitle}
 											href={`/competitions/${group.slug}/matches/${match.id}`}
 										/>
 									))}

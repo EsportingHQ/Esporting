@@ -28,6 +28,8 @@ export interface MatchCardProps {
   showFavorites?: boolean;
   /** Team names open the team page. Off on the live feed, where a tap should open the match. */
   teamLinks?: boolean;
+  /** Show the game name under the BO label (only needed when the strip above does not name the game) */
+  showGame?: boolean;
 }
 
 export function RedCards({ count }: { count: number }) {
@@ -45,6 +47,7 @@ export function MatchCard({
   id,
   gameType,
   gameTitle,
+  showGame = false,
   homeTeam,
   awayTeam,
   homeScore,
@@ -135,7 +138,7 @@ export function MatchCard({
                 </span>
               )}
             </div>
-            {gameTitle && (
+            {showGame && gameTitle && (
               <span className="max-w-[84px] sm:max-w-[110px] truncate text-[9px] text-text-muted/80 font-display font-semibold tracking-wider uppercase leading-none">
                 {gameTitle}
               </span>
