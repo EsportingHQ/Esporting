@@ -41,7 +41,7 @@ export default async function SignupPage({
               Check your email
             </p>
             <p className="text-xs text-text-muted leading-relaxed">
-              We sent you a confirmation link. Open it, then sign in. Can't find it? Check your spam or junk folder.
+              We sent you a confirmation link. Open it, then sign in. Can&apos;t find it? Check your spam or junk folder.
               {params.to
                 ? ' After you confirm and sign in, you will go straight to your organiser application.'
                 : ''}
