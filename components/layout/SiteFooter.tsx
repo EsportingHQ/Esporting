@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
+import { useAuthInfo } from '@/hooks/useAuthInfo';
 
 // The sign-in and dashboard screens are not public pages, so they have no footer.
 const HIDDEN_ON: string[] = ['/login', '/callback', '/dashboard-redirect', '/admin', '/organiser', '/contributor'];
@@ -21,6 +22,7 @@ const LEGAL = [
 
 export function SiteFooter() {
   const pathname = usePathname() ?? '';
+  const { signedIn, isStaff } = useAuthInfo();
 
   if (HIDDEN_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return null;
@@ -72,6 +74,16 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
+            {!isStaff && (
+              <li>
+                <Link
+                  href={signedIn ? '/apply-organiser' : '/signup?type=organiser'}
+                  className="text-accent-primary hover:underline font-semibold focus-ring rounded px-1 py-0.5"
+                >
+                  Become an Organiser
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
       </div>

@@ -2,16 +2,9 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { ORGANISER_GAMES } from '@/lib/organiser-application';
 
-const GAMES = [
-  'Call of Duty Mobile',
-  'EA FC',
-  'eFootball Mobile',
-  'FC Mobile',
-  'Free Fire',
-  'Mobile Legends',
-  'PUBG Mobile',
-];
+const GAMES = ORGANISER_GAMES;
 
 const field =
   'w-full bg-bg-void border border-border-line rounded px-4 py-2.5 text-text-primary placeholder-text-muted/40 focus:outline-none focus:border-accent-readout text-sm font-body';

@@ -6,7 +6,7 @@ import GoogleSignInButton from '@/components/ui/GoogleSignInButton';
 export default async function SignupPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; sent?: string; to?: string }>;
+  searchParams: Promise<{ error?: string; sent?: string; to?: string; type?: string }>;
 }) {
   const params = await searchParams;
 
@@ -43,7 +43,7 @@ export default async function SignupPage({
             <p className="text-xs text-text-muted leading-relaxed">
               We sent you a confirmation link. Open it, then sign in. Can&apos;t find it? Check your spam or junk folder.
               {params.to
-                ? ' After you confirm and sign in, you will go straight to your organiser application.'
+                ? ' Your organiser application is sent as soon as you confirm, and Esporting will review it.'
                 : ''}
             </p>
             <Link href="/login" className="inline-block text-xs text-accent-readout">
@@ -51,7 +51,7 @@ export default async function SignupPage({
             </Link>
           </div>
         ) : (
-          <SignupForm />
+          <SignupForm defaultType={params.type === 'organiser' ? 'organiser' : ''} />
         )}
 
         {!params.sent && (

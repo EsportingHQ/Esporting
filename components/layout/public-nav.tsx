@@ -7,35 +7,14 @@ import { useFavorites } from '@/hooks/useFavorites';
 import Image from 'next/image';
 import { Star, Menu, X, Bell, User } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import { createClient } from '@/lib/supabase/client';
+import { useAuthInfo } from '@/hooks/useAuthInfo';
 
 export function PublicNav() {
   const pathname = usePathname();
   const { favorites } = useFavorites();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  // When someone is signed in, the header button becomes DASHBOARD and sends them
-  // to the right dashboard for their role (admin, organiser or contributor).
-  const [signedIn, setSignedIn] = useState(false);
-  // Only admins, organisers and contributors have a dashboard. Everyone else gets a profile icon.
-  const [isStaff, setIsStaff] = useState(false);
-
-  useEffect(() => {
-    const supabase = createClient();
-    const check = async (uid: string | null) => {
-      setSignedIn(Boolean(uid));
-      if (!uid) return setIsStaff(false);
-      const { data } = await supabase
-        .from('user_role_assignments')
-        .select('roles(name)')
-        .eq('user_id', uid)
-        .is('revoked_at', null);
-      const names = ((data as unknown as { roles: { name: string } | null }[]) ?? []).map((r) => r.roles?.name);
-      setIsStaff(names.some((n) => n === 'super_admin' || n === 'organiser' || n === 'contributor'));
-    };
-    supabase.auth.getSession().then(({ data }) => check(data.session?.user.id ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => check(session?.user.id ?? null));
-    return () => sub.subscription.unsubscribe();
-  }, []);
+  // Signed-in staff (admin, organiser, contributor) get a DASHBOARD button; everyone else a profile icon.
+  const { signedIn, isStaff } = useAuthInfo();
 
   // Lock body scroll when mobile menu is open
   useEffect(() => {

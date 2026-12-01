@@ -44,11 +44,26 @@ export default async function DashboardRedirectPage() {
 		.select('account_type')
 		.eq('id', user.id)
 		.maybeSingle();
-	if (
+	const wantsOrganiser =
 		prof?.account_type === 'organiser' ||
-		(!prof?.account_type && user.user_metadata?.wants_organiser === true)
-	) {
-		redirect('/apply-organiser');
+		(!prof?.account_type && user.user_metadata?.wants_organiser === true);
+	if (wantsOrganiser) {
+		const { count } = await supabase
+			.from('organiser_applications')
+			.select('id', { count: 'exact', head: true })
+			.eq('user_id', user.id);
+		const meta = user.user_metadata ?? {};
+		// First sign-in after confirming the email: send the application they filled in at sign-up
+		if (!count && typeof meta.org_name === 'string' && Array.isArray(meta.org_games) && meta.org_games.length > 0) {
+			await supabase.rpc('apply_as_organiser', {
+				p_org_name: meta.org_name,
+				p_games: meta.org_games,
+				p_experience: (meta.org_experience as string) || null,
+				p_links: (meta.org_links as string) || null,
+			});
+			redirect('/account');
+		}
+		redirect(count ? '/account' : '/apply-organiser');
 	}
 	redirect('/');
 }

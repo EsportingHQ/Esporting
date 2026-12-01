@@ -4,6 +4,7 @@ import { useActionState, useState, startTransition } from 'react';
 import { signup, type AuthState } from '@/lib/actions/auth';
 import PasswordInput from '@/components/ui/PasswordInput';
 import TurnstileWidget from '@/components/ui/TurnstileWidget';
+import OrganiserFields, { type OrganiserValues } from '@/components/auth/OrganiserFields';
 
 const field =
   'w-full bg-bg-void border border-border-line rounded px-4 py-2.5 text-text-primary placeholder-text-muted/40 focus:outline-none focus:border-accent-readout text-sm font-body transition-colors';
@@ -11,13 +12,14 @@ const label =
   'block text-xs font-display font-bold text-text-muted mb-1.5 uppercase tracking-wider';
 
 /** Inputs are controlled and the form is submitted by hand, so a failed attempt never clears what was typed. */
-export default function SignupForm() {
+export default function SignupForm({ defaultType = '' }: { defaultType?: string }) {
   const [state, run, pending] = useActionState<AuthState, FormData>(signup, null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [type, setType] = useState('');
+  const [type, setType] = useState(defaultType);
+  const [org, setOrg] = useState<OrganiserValues>({ org: '', games: [], experience: '', links: '' });
   const [attempt, setAttempt] = useState(0);
 
   return (
@@ -69,6 +71,7 @@ export default function SignupForm() {
             This is set when you sign up. Organisers are checked and approved by Esporting before they can create competitions.
           </p>
         </div>
+        {type === 'organiser' && <OrganiserFields values={org} onChange={setOrg} />}
         <TurnstileWidget key={attempt} />
         <button type="submit" disabled={pending}
           className="w-full bg-accent-readout hover:bg-accent-readout/80 disabled:opacity-60 text-bg-void font-display font-black rounded px-4 py-2.5 text-sm uppercase tracking-widest transition-colors focus:outline-none">

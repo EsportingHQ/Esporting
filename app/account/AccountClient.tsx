@@ -199,12 +199,12 @@ export function AccountClient() {
             </ul>
           </div>
 
-          {type === 'organiser' && (
+          {(type === 'organiser' || app) && (
             <div className="bg-bg-surface border border-border-line rounded p-4 space-y-3">
               <h3 className="font-display font-bold text-sm tracking-wider uppercase border-b border-border-line pb-2">Become a Tournament Organiser</h3>
               {app?.status === 'pending' && (
                 <p className="text-xs text-text-primary leading-relaxed">
-                  Your application for <strong>{app.org_name}</strong> is waiting for review. You can update it until then.
+                  Your application for <strong>{app.org_name}</strong> is waiting for approval from Esporting. You can update it until then.
                 </p>
               )}
               {app?.status === 'rejected' && (
