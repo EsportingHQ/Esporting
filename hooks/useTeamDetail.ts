@@ -1,5 +1,7 @@
 'use client';
 
+import { shortGameName } from '@/lib/games';
+
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -92,7 +94,7 @@ export function useTeamDetail(slug: string) {
           player_id: string;
           game_titles: { name: string } | { name: string }[] | null;
         }[]) {
-          const name = one(a.game_titles)?.name;
+          const name = one(a.game_titles)?.name ? shortGameName(one(a.game_titles)!.name) : undefined;
           if (!name) continue;
           gamesByPlayer.set(a.player_id, (gamesByPlayer.get(a.player_id) ?? new Set()).add(name));
         }

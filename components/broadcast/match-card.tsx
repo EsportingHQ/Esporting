@@ -133,7 +133,7 @@ export function MatchCard({
             </span>
             <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-text-muted font-data leading-none">
               {gameType !== 'br' && (
-                <span className="text-[9px] text-text-muted font-display font-semibold tracking-wider uppercase">
+                <span className="text-[11px] sm:text-xs text-text-muted font-display font-bold tracking-wider uppercase">
                   BO{bestOf}
                 </span>
               )}

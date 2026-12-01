@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL('https://esportinghq.com'),
   title: {
-    default: 'Esports Results and Live Score | Esporting',
-    template: '%s | Esporting',
+    default: 'Live Esports Scores, Every Game | EsportingHQ',
+    template: '%s | EsportingHQ',
   },
   description:
     'Track real-time esports scores, live match results, tournament brackets, standings, and competitive gaming analytics.',
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: 'https://esportinghq.com',
     siteName: 'Esporting',
-    title: 'Esports Results and Live Score | Esporting',
+    title: 'Live Esports Scores, Every Game | EsportingHQ',
     description:
       'Track real-time esports scores, live match results, tournament brackets, standings, and competitive gaming analytics.',
     images: [
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Esports Results and Live Score | Esporting',
+    title: 'Live Esports Scores, Every Game | EsportingHQ',
     description:
       'Track real-time esports scores, live match results, tournament brackets, and competitive gaming analytics.',
     creator: '@esportinghq',

@@ -1,5 +1,7 @@
 'use client';
 
+import { shortGameName } from '@/lib/games';
+
 import { useEffect, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { MatchCardProps } from '@/components/broadcast/match-card';
@@ -111,7 +113,7 @@ function mapRowToCard(row: RawMatchRow, competitionSlug: string): MatchCardProps
     return {
         id: row.id,
         gameType: mapGameType(gameTypeObj?.slug),
-        gameTitle: gameTitle?.name ?? '',
+        gameTitle: gameTitle?.name ? shortGameName(gameTitle.name) : '',
         homeTeam: { id: home?.id ?? '', name: home?.name ?? 'TBD', shortCode: home?.short_code ?? '' },
         awayTeam: { id: away?.id ?? '', name: away?.name ?? 'TBD', shortCode: away?.short_code ?? '' },
         homeScore: scoreRow?.home_current_score ?? 0,

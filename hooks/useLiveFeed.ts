@@ -1,5 +1,7 @@
 'use client';
 
+import { shortGameName } from '@/lib/games';
+
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { MatchCardProps } from '@/components/broadcast/match-card';
@@ -108,7 +110,7 @@ function mapRowToCardProps(row: RawMatchRow): MatchCardProps {
   return {
     id: row.id,
     gameType: mapGameType(gameTypeObj?.slug),
-    gameTitle: gameTitle?.name ?? '',
+    gameTitle: gameTitle?.name ? shortGameName(gameTitle.name) : '',
     homeTeam: { id: home?.id ?? '', name: home?.name ?? 'TBD', shortCode: home?.short_code ?? '', logoUrl: home?.logo_url ?? null },
     awayTeam: { id: away?.id ?? '', name: away?.name ?? 'TBD', shortCode: away?.short_code ?? '', logoUrl: away?.logo_url ?? null },
     scheduledAt: row.scheduled_at,
@@ -156,7 +158,7 @@ function groupMatchesByCompetition(rows: RawMatchRow[]): CompetitionGroup[] {
         id: compId,
         name: compName,
         slug: compSlug,
-        gameTitle: gameTitle?.name ?? '',
+        gameTitle: gameTitle?.name ? shortGameName(gameTitle.name) : '',
         gameType,
         logoUrl: comp?.banner_url ?? null,
         liveCount: 0,
@@ -241,7 +243,7 @@ export function useLiveFeed(day: Date) {
       if (!followed) return;
       const scoreRow = one(row.match_scores);
       addToast({
-        gameCode: one(row.game_titles)?.name ?? '',
+        gameCode: shortGameName(one(row.game_titles)?.name ?? ''),
         homeTeam: home?.name ?? 'TBD',
         awayTeam: away?.name ?? 'TBD',
         newScore: `${row.best_of > 1 ? (row.home_maps_won ?? 0) : (scoreRow?.home_current_score ?? 0)} - ${row.best_of > 1 ? (row.away_maps_won ?? 0) : (scoreRow?.away_current_score ?? 0)}`,
@@ -350,7 +352,7 @@ export function useLiveFeed(day: Date) {
 
       return {
         id: row.id,
-        gameCode: gameTitle?.name ?? '',
+        gameCode: gameTitle?.name ? shortGameName(gameTitle.name) : '',
         homeTeam: home?.short_code ?? home?.name ?? 'TBD',
         awayTeam: away?.short_code ?? away?.name ?? 'TBD',
         homeScore: row.best_of > 1 ? (row.home_maps_won ?? 0) : (scoreRow?.home_current_score ?? 0),
