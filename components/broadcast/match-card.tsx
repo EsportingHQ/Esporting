@@ -135,6 +135,11 @@ export function MatchCard({
                 </span>
               )}
             </div>
+            {gameTitle && (
+              <span className="max-w-[84px] sm:max-w-[110px] truncate text-[9px] text-text-muted/80 font-display font-semibold tracking-wider uppercase leading-none">
+                {gameTitle}
+              </span>
+            )}
           </div>
         </div>
 

@@ -70,7 +70,7 @@ export function LeagueSection({
           </div>
 
           {gameTitle && (
-            <span className="hidden sm:inline-block px-2.5 py-0.5 bg-text-primary/[0.04] border border-text-primary/[0.08] text-[10px] font-display font-semibold text-text-muted tracking-wider uppercase rounded-full">
+            <span className="inline-block shrink-0 max-w-[120px] sm:max-w-none truncate px-2 sm:px-2.5 py-0.5 bg-text-primary/[0.04] border border-text-primary/[0.08] text-[10px] font-display font-semibold text-text-muted tracking-wider uppercase rounded-full">
               {gameTitle}
             </span>
           )}

@@ -171,6 +171,11 @@ function groupMatchesByCompetition(rows: RawMatchRow[]): CompetitionGroup[] {
     if (row.status === 'live') group.liveCount += 1;
   }
 
+  // The strip shows one game only when every match in it is the same game; mixed strips
+  // rely on the game label on each match row.
+  for (const g of byComp.values()) {
+    if (new Set(g.matches.map((m) => m.gameTitle)).size > 1) g.gameTitle = '';
+  }
   return Array.from(byComp.values());
 }
 
