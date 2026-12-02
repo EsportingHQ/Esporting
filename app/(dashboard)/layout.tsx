@@ -9,6 +9,7 @@ const adminNav: NavItem[] = [
 	{ label: 'News Desk', href: '/admin/news', icon: 'newspaper' },
 	{ label: 'Organiser Applications', href: '/admin/organiser-applications', icon: 'userPlus' },
 	{ label: 'Organiser Tiers', href: '/admin/tier-requests', icon: 'shield' },
+	{ label: 'Name Changes', href: '/admin/name-changes', icon: 'userPlus' },
 	{ label: 'Invite Organiser', href: '/admin/invites', icon: 'users' },
 	{ label: 'Invite Contributor', href: '/contributor/new', icon: 'userPlus' },
 	{ label: 'Match Assignments', href: '/admin/matches', icon: 'activity' },

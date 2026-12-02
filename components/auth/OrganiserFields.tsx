@@ -7,7 +7,7 @@ const field =
 const label =
   'block text-xs font-display font-bold text-text-muted mb-1.5 uppercase tracking-wider';
 
-export interface OrganiserValues { org: string; games: string[]; experience: string; links: string }
+export interface OrganiserValues { games: string[]; experience: string; links: string }
 
 /** The extra sign-up fields for people who say they run tournaments. Controlled, so nothing is lost on an error. */
 export default function OrganiserFields({
@@ -20,15 +20,9 @@ export default function OrganiserFields({
   return (
     <div className="space-y-5 rounded border border-accent-readout/30 bg-accent-readout/[0.04] p-4">
       <p className="text-[11px] text-text-muted font-body leading-relaxed">
-        Tell us about your organisation. Esporting reviews every organiser before they can create competitions, and your
+        Your account is created under your organisation or community name. Esporting reviews every organiser before they can create competitions, and your
         application is sent when you confirm your email.
       </p>
-      <div>
-        <label htmlFor="org_name" className={label}>Organisation / community name</label>
-        <input id="org_name" name="org_name" required value={values.org}
-          onChange={(e) => onChange({ ...values, org: e.target.value })}
-          placeholder="e.g. Apex Esports Organisation" className={field} />
-      </div>
       <div>
         <span className={label}>Games you will run</span>
         <div className="grid grid-cols-2 gap-2">

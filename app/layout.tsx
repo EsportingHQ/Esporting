@@ -1,3 +1,4 @@
+import AuthRecoveryRedirect from '@/components/auth/AuthRecoveryRedirect';
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
@@ -181,6 +182,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen flex flex-col relative bg-bg-void text-text-primary">
         <div className="noise-overlay" aria-hidden="true" />
+        <AuthRecoveryRedirect />
         {children}
         <SiteFooter />
       </body>

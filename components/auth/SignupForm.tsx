@@ -19,7 +19,7 @@ export default function SignupForm({ defaultType = '' }: { defaultType?: string 
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [type, setType] = useState(defaultType);
-  const [org, setOrg] = useState<OrganiserValues>({ org: '', games: [], experience: '', links: '' });
+  const [org, setOrg] = useState<OrganiserValues>({ games: [], experience: '', links: '' });
   const [attempt, setAttempt] = useState(0);
 
   return (
@@ -39,8 +39,9 @@ export default function SignupForm({ defaultType = '' }: { defaultType?: string 
         }}
       >
         <div>
-          <label htmlFor="display_name" className={label}>Your name</label>
-          <input id="display_name" name="display_name" required autoComplete="name"
+          <label htmlFor="display_name" className={label}>{type === 'organiser' ? 'Organisation / community name' : 'Your name'}</label>
+          <input id="display_name" name="display_name" required autoComplete={type === 'organiser' ? 'organization' : 'name'}
+            placeholder={type === 'organiser' ? 'e.g. Apex Esports Organisation' : undefined}
             value={name} onChange={(e) => setName(e.target.value)} className={field} />
         </div>
         <div>

@@ -66,6 +66,12 @@ const actions = [
 		icon: Shield,
 	},
 	{
+		label: 'Name Changes',
+		href: '/admin/name-changes',
+		description: 'Verify organiser name changes (reason and proof)',
+		icon: UserCheck,
+	},
+	{
 		label: 'Invite Organiser',
 		href: '/admin/invites',
 		description:

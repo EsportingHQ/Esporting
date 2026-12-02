@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import PasswordInput from '@/components/ui/PasswordInput';
+import { recoveryPending } from '@/components/auth/AuthRecoveryRedirect';
 
 export default function AuthCallbackPage() {
 	const router = useRouter();
@@ -49,7 +50,8 @@ export default function AuthCallbackPage() {
 					);
 					return;
 				}
-				router.push('/dashboard-redirect');
+				// A password-reset link must go to the new-password form, not into the account
+				router.push(recoveryPending() || new URLSearchParams(window.location.search).get('type') === 'recovery' ? '/reset-password' : '/dashboard-redirect');
 				return;
 			}
 
@@ -68,6 +70,10 @@ export default function AuthCallbackPage() {
 			const accessToken = params.get('access_token');
 			const refreshToken = params.get('refresh_token');
 			const isInvite = hash.includes('type=invite');
+			if (hash.includes('type=recovery') && accessToken && refreshToken) {
+				router.push(`/reset-password#${hash}`);
+				return;
+			}
 
 			if (!accessToken || !refreshToken) {
 				// No token in URL: if already signed in go to the dashboard,

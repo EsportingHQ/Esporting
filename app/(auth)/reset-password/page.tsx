@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import PasswordInput from '@/components/ui/PasswordInput';
+import { clearRecovery } from '@/components/auth/AuthRecoveryRedirect';
 
 const inputClass =
   'w-full bg-bg-void border border-border-line rounded px-4 py-2.5 text-text-primary placeholder-text-muted/40 focus:outline-none focus:border-accent-readout text-sm font-body transition-colors';
@@ -95,6 +96,7 @@ export default function ResetPasswordPage() {
       setError(updateError.message);
       return;
     }
+    clearRecovery();
     router.push('/dashboard-redirect');
   }
 

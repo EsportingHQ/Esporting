@@ -32,6 +32,7 @@ async function load(id: string) {
     .eq('user_id', id)
     .maybeSingle();
   if (!profile) return null;
+  const { data: owner } = await supabase.from('profiles').select('avatar_url').eq('id', id).maybeSingle();
   const { data } = await supabase
     .from('comp_instances')
     .select('id, name, slug, status, banner_url, region, prize_pool, starts_at, comp_game_titles(game_titles(name))')
@@ -40,7 +41,7 @@ async function load(id: string) {
     .eq('kind', 'tournament')
     .neq('status', 'draft')
     .order('starts_at', { ascending: false, nullsFirst: false });
-  return { profile, comps: (data ?? []) as unknown as Row[] };
+  return { profile, logo: (owner?.avatar_url as string | null) ?? null, comps: (data ?? []) as unknown as Row[] };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -118,18 +119,24 @@ function Section({ title, rows }: { title: string; rows: Row[] }) {
 export default async function OrganiserPage({ params }: { params: Promise<{ id: string }> }) {
   const found = await load((await params).id);
   if (!found) notFound();
-  const { profile, comps } = found;
+  const { profile, logo, comps } = found;
 
   return (
     <div className="flex-1 flex flex-col bg-bg-void text-text-primary">
       <PublicNav />
       <main className="max-w-5xl w-full mx-auto px-4 py-8 flex-1 space-y-8">
-        <header className="space-y-2">
-          <p className="text-[10px] font-data text-accent-readout font-bold tracking-wider uppercase">Tournament organiser</p>
-          <h1 className="font-display font-black text-3xl tracking-wide uppercase">{profile.org_name || 'Organiser'}</h1>
-          <div className="flex items-center gap-2">
-            <TierBadge tier={profile.tier} />
-            <span className="text-xs text-text-muted">{comps.length} tournament{comps.length === 1 ? '' : 's'} on EsportingHQ</span>
+        <header className="flex items-center gap-4">
+          {logo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logo} alt="" className="w-16 h-16 rounded-xl object-cover bg-bg-surface border border-border-line shrink-0" />
+          )}
+          <div className="space-y-2 min-w-0">
+            <p className="text-[10px] font-data text-accent-readout font-bold tracking-wider uppercase">Tournament organiser</p>
+            <h1 className="font-display font-black text-3xl tracking-wide uppercase">{profile.org_name || 'Organiser'}</h1>
+            <div className="flex items-center gap-2">
+              <TierBadge tier={profile.tier} />
+              <span className="text-xs text-text-muted">{comps.length} tournament{comps.length === 1 ? '' : 's'} on EsportingHQ</span>
+            </div>
           </div>
         </header>
 
