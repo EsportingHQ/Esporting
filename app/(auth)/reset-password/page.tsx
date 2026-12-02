@@ -24,6 +24,24 @@ export default function ResetPasswordPage() {
     async function prepare() {
       const search = new URLSearchParams(window.location.search);
       const hash = new URLSearchParams(window.location.hash.substring(1));
+      const flag = search.get('error');
+      if (flag) {
+        setLinkError(flag === 'expired'
+          ? 'This reset link has expired or was already used. Request a new one.'
+          : 'This reset link is not valid. Request a new one.');
+        return;
+      }
+      if (search.get('verified') === '1') {
+        // The server already checked the link and set the session cookie.
+        const { data: verified } = await supabase.auth.getSession();
+        if (verified.session) {
+          try { sessionStorage.setItem('esporting_recovery', String(Date.now())); } catch { /* ignore */ }
+          setReady(true);
+        } else {
+          setLinkError('Your reset session could not start. Request a new link.');
+        }
+        return;
+      }
       const problem = search.get('error_description') ?? hash.get('error_description');
       if (problem) {
         setLinkError(`${problem.replace(/\+/g, ' ')}.`);

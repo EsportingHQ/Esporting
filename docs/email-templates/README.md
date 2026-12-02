@@ -19,3 +19,5 @@ The logo is loaded from https://esportinghq.com/email/logo.png (public/email/log
 - In Resend, check the domain shows Verified for DKIM and SPF.
 - Add a DMARC record in Spaceship: TXT, host `_dmarc`, value `v=DMARC1; p=none; rua=mailto:YOU@yourmail.com`.
 - Send from a real name (`EsportingHQ <no-reply@esportinghq.com>`). New domains build reputation over a few days, and marking "Not spam" helps.
+
+Note: the Reset password template links to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`. This is checked on the server, so the link works in any browser or device. Site URL in Supabase must be https://esportinghq.com.

@@ -86,7 +86,7 @@ TEMPLATES = {
       'Reset your EsportingHQ password.',
       'Reset your password',
       'We got a request to reset the password for your EsportingHQ account. Tap the button to choose a new one.',
-      button('Reset password', URL),
+      button('Reset password', '{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery'),
       "This link expires soon and works once. If you did not ask for this, ignore this email and your password stays the same.<br><br>" + FALLBACK)),
   'reauthentication': ('Your EsportingHQ confirmation code', page(
       'Your EsportingHQ confirmation code.',
