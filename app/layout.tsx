@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next';
 import AuthRecoveryRedirect from '@/components/auth/AuthRecoveryRedirect';
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
@@ -184,6 +185,7 @@ export default function RootLayout({
         <div className="noise-overlay" aria-hidden="true" />
         <AuthRecoveryRedirect />
         {children}
+        <Analytics />
         <SiteFooter />
       </body>
     </html>

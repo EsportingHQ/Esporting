@@ -133,6 +133,9 @@ export default async function AdminPage() {
 		{ count: liveMatches },
 		{ count: totalTeams },
 		{ count: totalUsers },
+		{ count: pendingApps },
+		{ count: pendingTiers },
+		{ count: pendingNames },
 	] = await Promise.all([
 		supabase
 			.from('comp_instances')
@@ -143,7 +146,16 @@ export default async function AdminPage() {
 			.eq('status', 'live'),
 		supabase.from('teams').select('*', { count: 'exact', head: true }),
 		supabase.from('profiles').select('*', { count: 'exact', head: true }),
+		supabase.from('organiser_applications').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+		supabase.from('tier_upgrade_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+		supabase.from('name_change_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
 	]);
+	const waiting: Record<string, number> = {
+		'/admin/organiser-applications': pendingApps ?? 0,
+		'/admin/tier-requests': pendingTiers ?? 0,
+		'/admin/name-changes': pendingNames ?? 0,
+	};
+	const waitingTotal = Object.values(waiting).reduce((a, b) => a + b, 0);
 
 	return (
 		<div className="space-y-8 font-body">
@@ -155,6 +167,15 @@ export default async function AdminPage() {
 					GLOBAL METRICS MONITOR & ADMINISTRATOR COMMAND DECK
 				</p>
 			</div>
+
+			{waitingTotal > 0 && (
+				<div className="rounded border border-accent-primary/40 bg-accent-primary/10 px-4 py-3 text-sm text-text-primary font-body">
+					<span className="font-display font-bold text-accent-primary">{waitingTotal} waiting for you.</span>{' '}
+					{pendingApps ? `${pendingApps} organiser application${pendingApps > 1 ? 's' : ''}. ` : ''}
+					{pendingTiers ? `${pendingTiers} tier upgrade${pendingTiers > 1 ? 's' : ''}. ` : ''}
+					{pendingNames ? `${pendingNames} name change${pendingNames > 1 ? 's' : ''}.` : ''}
+				</div>
+			)}
 
 			{/* Stats Matrix */}
 			<div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -203,6 +224,11 @@ export default async function AdminPage() {
 									<h4 className="font-display font-black text-base text-text-primary group-hover:text-accent-readout uppercase tracking-wide transition-colors">
 										{action.label}
 									</h4>
+									{(waiting[action.href] ?? 0) > 0 && (
+										<span className="ml-auto rounded-full bg-accent-primary px-2 py-0.5 text-[11px] font-data font-black text-white">
+											{waiting[action.href]}
+										</span>
+									)}
 								</div>
 								<p className="text-xs text-text-muted leading-relaxed">
 									{action.description}
