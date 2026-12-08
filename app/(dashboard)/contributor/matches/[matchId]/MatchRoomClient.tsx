@@ -741,7 +741,7 @@ export default function MatchRoomClient({
 				reason: correctionReason || null,
 				replacement_event_type: replacementType || null,
 				replacement_team_id: replacementType ? eventTeamId || null : null,
-				replacement_player_id: replacementType ? eventPlayerId || null : null,
+				replacement_player_id: replacementType ? (soloPlayer?.id ?? (eventPlayerId || null)) : null,
 				replacement_value: ['goal', 'own_goal', 'penalty_goal'].includes(replacementType)
 					? 1
 					: null,
