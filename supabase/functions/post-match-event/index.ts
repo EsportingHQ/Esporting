@@ -18,7 +18,7 @@
         }
 
         // 2. Parse body
-        const {
+        let {
         match_id,
         match_map_id,  // required for shooter games, null for football single match
         event_type,
@@ -73,7 +73,7 @@
         // 6. Fetch the match
         const { data: match, error: matchError } = await adminClient
         .from('matches')
-        .select('id, status, contrib_id, match_format, game_title_id, team_home_id, team_away_id, best_of')
+        .select('id, status, contrib_id, match_format, game_title_id, team_home_id, team_away_id, best_of, comp_instance_id')
         .eq('id', match_id)
         .single()
 
@@ -115,6 +115,32 @@
             JSON.stringify({ error: 'You are not assigned to this match' }),
             { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
             )
+        }
+        }
+
+        // 8b. A team with a single registered player: every goal, own goal, penalty and card
+        // belongs to that player, so the contributor never has to pick one (and nobody else can be picked).
+        if (
+        ['goal', 'own_goal', 'penalty_goal', 'penalty_miss', 'yellow_card', 'red_card'].includes(event_type) &&
+        team_id && (team_id === match.team_home_id || team_id === match.team_away_id)
+        ) {
+        const { data: squad } = await adminClient
+            .from('player_game_assignments')
+            .select('player_id, players(gamertag)')
+            .eq('comp_instance_id', match.comp_instance_id)
+            .eq('game_title_id', match.game_title_id)
+            .eq('team_id', team_id)
+            .eq('is_active', true)
+        if (squad && squad.length === 1) {
+            const only = squad[0] as { player_id: string, players: { gamertag: string } | { gamertag: string }[] | null }
+            if (player_id && player_id !== only.player_id) {
+            const tag = Array.isArray(only.players) ? only.players[0]?.gamertag : only.players?.gamertag
+            return new Response(
+                JSON.stringify({ error: `Only ${tag ?? 'the registered player'} plays for this team` }),
+                { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+            }
+            player_id = only.player_id
         }
         }
 

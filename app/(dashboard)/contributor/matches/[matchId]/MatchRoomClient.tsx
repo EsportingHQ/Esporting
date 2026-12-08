@@ -286,6 +286,10 @@ export default function MatchRoomClient({
 	const [eventType, setEventType] = useState('goal');
 	const [eventTeamId, setEventTeamId] = useState(match.team_home_id ?? '');
 	const [eventPlayerId, setEventPlayerId] = useState('');
+	// Who played changes while the match room is open, so the lineups are kept fresh here
+	const [lineupRows, setLineupRows] = useState<Lineup[]>(lineups);
+	// A team with exactly one registered player: that player is used for every event automatically
+	const [soloPlayers, setSoloPlayers] = useState<Record<string, { id: string; gamertag: string } | null>>({});
 	const [eventMinute, setEventMinute] = useState('');
 	const [homeScoreInput, setHomeScoreInput] = useState('0');
 	const [awayScoreInput, setAwayScoreInput] = useState('0');
@@ -327,7 +331,48 @@ export default function MatchRoomClient({
 				...(match.team_home_id ? [{ id: match.team_home_id, name: teamName(match.home_team) }] : []),
 				...(match.team_away_id ? [{ id: match.team_away_id, name: teamName(match.away_team) }] : []),
 			];
-	const eventPlayers = lineups.filter((lineup) => lineup.team_id === eventTeamId);
+	const eventPlayers = lineupRows.filter((lineup) => lineup.team_id === eventTeamId);
+	const soloPlayer = soloPlayers[eventTeamId] ?? null;
+	const needsPlayerPick = selectedEventConfig.needsPlayer && !soloPlayer && !eventPlayerId;
+
+	const refreshLineups = useCallback(async () => {
+		const { data } = await supabase
+			.from('match_lineups')
+			.select('id, team_id, role, players(id, gamertag, real_name, avatar_url, country)')
+			.eq('match_id', match.id);
+		if (!data) return;
+		setLineupRows(
+			(data as unknown as (Omit<Lineup, 'players'> & { players: Lineup['players'] | Lineup['players'][] })[]).map(
+				(row) => ({ ...row, players: Array.isArray(row.players) ? (row.players[0] ?? null) : row.players }),
+			),
+		);
+	}, [match.id, supabase]);
+
+	// Teams with a single registered player for this game in this competition
+	useEffect(() => {
+		if (!isFootball) return;
+		const ids = [match.team_home_id, match.team_away_id].filter((id): id is string => !!id);
+		let cancelled = false;
+		(async () => {
+			const out: Record<string, { id: string; gamertag: string } | null> = {};
+			for (const teamId of ids) {
+				const { data } = await supabase
+					.from('player_game_assignments')
+					.select('players(id, gamertag)')
+					.eq('comp_instance_id', match.comp_instance_id)
+					.eq('game_title_id', match.game_title_id)
+					.eq('team_id', teamId)
+					.eq('is_active', true);
+				const rows = (data ?? []) as unknown as { players: { id: string; gamertag: string } | { id: string; gamertag: string }[] | null }[];
+				const players = rows.map((r) => (Array.isArray(r.players) ? r.players[0] : r.players)).filter(Boolean) as { id: string; gamertag: string }[];
+				out[teamId] = players.length === 1 ? players[0] : null;
+			}
+			if (!cancelled) setSoloPlayers(out);
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [isFootball, match.team_home_id, match.team_away_id, match.comp_instance_id, match.game_title_id, supabase]);
 
 	const refreshMaps = useCallback(async () => {
 		const { data } = await supabase
@@ -565,13 +610,17 @@ export default function MatchRoomClient({
 	}
 
 	async function postFootballEvent() {
+		if (needsPlayerPick) {
+			setError(`Pick the player for this ${selectedEventConfig.label.toLowerCase()}.`);
+			return;
+		}
 		await runAction('event', async () => {
 			await edgeCall('post-match-event', {
 				match_id: match.id,
 				event_type: eventType,
 				match_map_id: isSeries && liveMap ? liveMap.id : undefined,
 				team_id: selectedEventConfig.noTeam ? null : eventTeamId || null,
-				player_id: selectedEventConfig.noTeam ? null : eventPlayerId || null,
+				player_id: selectedEventConfig.noTeam ? null : soloPlayer?.id ?? (eventPlayerId || null),
 				value: ['goal', 'own_goal', 'penalty_goal'].includes(eventType) ? 1 : null,
 				meta: eventMinute ? { minute: Number(eventMinute) } : {},
 			});
@@ -768,7 +817,10 @@ export default function MatchRoomClient({
 						initialMvpId={match.mvp_player_id ?? null}
 						bestOf={match.best_of}
 						maps={maps}
-						onGateChange={setGate}
+						onGateChange={(next) => {
+							setGate(next);
+							void refreshLineups();
+						}}
 					/>
 					<section className="rounded-lg border border-border-line bg-bg-surface p-5">
 						<div className="mb-5 flex items-center justify-between">
@@ -904,22 +956,32 @@ export default function MatchRoomClient({
 										) : null}
 									</select>
 								</label>
-								<label className="text-sm text-text-muted">
-									Player
-									<select
-										value={eventPlayerId}
-										onChange={(event) => setEventPlayerId(event.target.value)}
-										disabled={selectedEventConfig.noTeam}
-										className="mt-2 w-full rounded-lg border border-border-line bg-bg-surface px-3 py-2 text-text-primary disabled:opacity-50"
-									>
-										<option value="">No player</option>
-										{eventPlayers.map((lineup) => (
-											<option key={lineup.id} value={lineup.players?.id ?? ''}>
-												{lineup.players?.gamertag ?? 'Player'}
-											</option>
-										))}
-									</select>
-								</label>
+								{soloPlayer && !selectedEventConfig.noTeam ? (
+									<div className="text-sm text-text-muted">
+										Player
+										<div className="mt-2 w-full rounded-lg border border-border-line bg-bg-surface px-3 py-2 text-text-primary">
+											{soloPlayer.gamertag}
+											<span className="ml-2 text-xs text-text-muted">only player on this team, picked for you</span>
+										</div>
+									</div>
+								) : (
+									<label className="text-sm text-text-muted">
+										Player
+										<select
+											value={eventPlayerId}
+											onChange={(event) => setEventPlayerId(event.target.value)}
+											disabled={selectedEventConfig.noTeam}
+											className="mt-2 w-full rounded-lg border border-border-line bg-bg-surface px-3 py-2 text-text-primary disabled:opacity-50"
+										>
+											<option value="">{selectedEventConfig.needsPlayer ? 'Pick a player' : 'No player'}</option>
+											{eventPlayers.map((lineup) => (
+												<option key={lineup.id} value={lineup.players?.id ?? ''}>
+													{lineup.players?.gamertag ?? 'Player'}
+												</option>
+											))}
+										</select>
+									</label>
+								)}
 								<label className="text-sm text-text-muted">
 									Minute
 									<input
@@ -1195,7 +1257,7 @@ export default function MatchRoomClient({
 								<div key={team?.id} className="rounded-lg bg-bg-surface p-4">
 									<p className="mb-3 text-sm font-semibold">{team?.name}</p>
 									<div className="space-y-2">
-										{lineups
+										{lineupRows
 											.filter((lineup) => lineup.team_id === team?.id)
 											.map((lineup) => (
 												<div key={lineup.id} className="flex items-center justify-between text-sm">
