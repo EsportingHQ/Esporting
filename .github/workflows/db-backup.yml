@@ -12,7 +12,12 @@ name: Database backup
 on:
   schedule:
     - cron: '30 2 * * *' # 03:30 Lagos time, every night
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      keep_forever:
+        description: 'Also save a keep-forever copy in monthly/ (it is done automatically on the 1st of each month)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -67,3 +72,23 @@ jobs:
           aws s3 cp "esportinghq_$STAMP.dump.gpg" "s3://$R2_BUCKET/db/esportinghq_$STAMP.dump.gpg" \
             --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
           aws s3 ls "s3://$R2_BUCKET/db/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" | tail -5
+
+      # On the 1st of every month (or when asked), keep one extra copy in monthly/.
+      # The 30-day cleanup rule only covers db/, so these stay until you delete them yourself.
+      - name: Keep a monthly copy
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          KEEP_FOREVER: ${{ github.event.inputs.keep_forever }}
+        run: |
+          set -euo pipefail
+          if [ "$(date -u +%d)" = "01" ] || [ "${KEEP_FOREVER:-false}" = "true" ]; then
+            aws s3 cp "esportinghq_$STAMP.dump.gpg" "s3://$R2_BUCKET/monthly/esportinghq_$STAMP.dump.gpg" \
+              --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+            echo "Saved a monthly copy."
+          else
+            echo "Not the 1st of the month, no monthly copy today."
+          fi

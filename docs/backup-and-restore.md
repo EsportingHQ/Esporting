@@ -22,3 +22,5 @@ Backups run every night at 03:30 Lagos time and are encrypted before they leave 
 3. Create a NEW empty Supabase project (never restore over the live one while testing).
 4. `pg_restore --no-owner --no-privileges --clean --if-exists -d "NEW_PROJECT_DB_URL" backup.dump`
 5. Check the data, then point the site's Supabase keys at it if you are recovering for real.
+
+Monthly copies: on the 1st of each month the job also saves a copy in `monthly/` (or tick "keep_forever" when running by hand). Set the 30-day cleanup rule on the `db/` prefix only, so `monthly/` is kept.
