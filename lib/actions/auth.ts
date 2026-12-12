@@ -1,5 +1,6 @@
 'use server';
 
+import { isPasswordLeaked, LEAKED_PASSWORD_MESSAGE } from '@/lib/password-safety';
 import { createClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { headers } from 'next/headers';
@@ -55,6 +56,10 @@ export async function signup(_prev: AuthState, formData: FormData): Promise<Auth
   }
   if (password.length < 8) {
     return { error: 'Password must be at least 8 characters' };
+  }
+
+  if (await isPasswordLeaked(password)) {
+    return { error: LEAKED_PASSWORD_MESSAGE };
   }
 
   if (password !== confirm) {

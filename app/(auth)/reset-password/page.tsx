@@ -1,5 +1,6 @@
 'use client';
 
+import { isPasswordLeaked, LEAKED_PASSWORD_MESSAGE } from '@/lib/password-safety';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -108,6 +109,11 @@ export default function ResetPasswordPage() {
       return;
     }
     setLoading(true);
+    if (await isPasswordLeaked(password)) {
+      setError(LEAKED_PASSWORD_MESSAGE);
+      setLoading(false);
+      return;
+    }
     const { error: updateError } = await createClient().auth.updateUser({ password });
     setLoading(false);
     if (updateError) {
