@@ -49,10 +49,17 @@ export const GAME_PROFILES: GameProfile[] = [
     iconSrc: '/games/freefire.svg',
     matches: (t) => t.includes('free fire'),
   },
+  // Women's category is its own title (own rosters, fixtures and table) in the MLBB family.
+  // It must come before 'mlbb' so the women's title is not matched as the open one.
+  {
+    id: 'mlbbw', name: 'Mobile Legends: Bang Bang (Women)', shortName: 'MLBB WOMEN', slug: 'mlbb-women', category: 'moba',
+    iconSrc: '/games/mlbb.svg',
+    matches: (t) => (t.includes('mobile legends') || t.includes('mlbb')) && t.includes('women'),
+  },
   {
     id: 'mlbb', name: 'Mobile Legends: Bang Bang', shortName: 'MLBB', slug: 'mlbb', category: 'moba',
     iconSrc: '/games/mlbb.svg',
-    matches: (t) => t.includes('mobile legends') || t.includes('mlbb'),
+    matches: (t) => (t.includes('mobile legends') || t.includes('mlbb')) && !t.includes('women'),
   },
   {
     id: 'pubg', name: 'PUBG Mobile', shortName: 'PUBG', slug: 'pubg-br', category: 'br',

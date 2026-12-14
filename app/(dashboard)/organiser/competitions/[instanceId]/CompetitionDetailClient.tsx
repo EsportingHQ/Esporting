@@ -778,9 +778,6 @@ export default function CompetitionDetailClient({
 									}
 								/>
 							) : null}
-							<p className="text-[10px] text-text-muted">
-								Times must be at least 8 hours before kickoff.
-							</p>
 						</div>
 					))}
 					<AddStage
