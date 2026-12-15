@@ -2,6 +2,23 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function proxy(request: NextRequest) {
+  const { pathname: path } = request.nextUrl
+
+  // Visitors without a login cookie (most fans, and every search-engine bot) cannot have a session,
+  // so skip the Supabase round trip for them. This keeps free-plan CPU usage down.
+  const hasSessionCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith('sb-') && c.name.includes('auth-token'))
+  if (!hasSessionCookie) {
+    const needsLogin = ['/admin', '/organiser', '/contributor'].some((route) => path.startsWith(route))
+    if (needsLogin) {
+      const loginUrl = new URL('/login', request.url)
+      loginUrl.searchParams.set('redirectTo', path)
+      return NextResponse.redirect(loginUrl)
+    }
+    return NextResponse.next({ request })
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   })

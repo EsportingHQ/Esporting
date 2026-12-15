@@ -18,7 +18,7 @@ export interface GameProfile {
 }
 
 // Matched against game_titles.name as stored in the database: 'EAFC', 'FC Mobile',
-// 'eFootball Mobile', 'CODM Multiplayer', 'CODM Battle Royale', 'PUBG Battle Royale',
+// 'eFootball', 'eFootball Mobile', 'CODM Multiplayer', 'CODM Battle Royale', 'PUBG Battle Royale',
 // 'Free Fire Battle Royale', 'Mobile Legends: Bang Bang'.
 export const GAME_PROFILES: GameProfile[] = [
   { id: 'all', name: 'All Games', shortName: 'ALL', slug: 'all', category: 'all' },
@@ -34,10 +34,16 @@ export const GAME_PROFILES: GameProfile[] = [
     // "EAFC" (and any old "FC 26" style names), but not "FC Mobile"
     matches: (t) => !t.includes('mobile') && (t.includes('eafc') || /\bea\s?(sports\s)?fc\b/.test(t) || /\bfc\s?\d{2}\b/.test(t)),
   },
+  // eFootball (console / PC) and eFootball Mobile are separate titles, like EAFC and FC Mobile
   {
-    id: 'efb', name: 'eFootball Mobile', shortName: 'EFOOTBALL', slug: 'efootball-mobile', category: 'football',
+    id: 'efb', name: 'eFootball', shortName: 'EFOOTBALL', slug: 'efootball', category: 'football',
     iconSrc: '/games/efootball.svg',
-    matches: (t) => t.includes('efootball'),
+    matches: (t) => t.includes('efootball') && !t.includes('mobile'),
+  },
+  {
+    id: 'efbm', name: 'eFootball Mobile', shortName: 'EFOOTBALL MOBILE', slug: 'efootball-mobile', category: 'football',
+    iconSrc: '/games/efootball.svg',
+    matches: (t) => t.includes('efootball') && t.includes('mobile'),
   },
   {
     id: 'fcm', name: 'FC Mobile', shortName: 'FC MOBILE', slug: 'fc-mobile', category: 'football',

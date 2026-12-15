@@ -2,6 +2,7 @@
 export const ORGANISER_GAMES = [
   'Call of Duty Mobile',
   'EA FC',
+  'eFootball',
   'eFootball Mobile',
   'FC Mobile',
   'Free Fire',

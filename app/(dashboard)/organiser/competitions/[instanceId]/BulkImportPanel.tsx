@@ -31,6 +31,11 @@ const GAME_GUIDE: Record<string, { size: string; example: string[][]; note: stri
     example: [['Abuja Kings', 'ABK', 'Sam Eke', 'KingSam'], ['Abuja Kings', 'ABK', 'Zee Musa', 'ZeeAim']],
     note: 'Use each player\'s PUBG in-game name.',
   },
+  efootball: {
+    size: '1 or 2 players per team',
+    example: [['Nigeria', 'NGA', 'Player One', 'PlayerOne'], ['Ghana', 'GHA', 'Player Two', 'PlayerTwo']],
+    note: 'Console eFootball. Use the in-game name. Tick "National teams" so the team name is saved as the country.',
+  },
   'efootball-mobile': {
     size: '1 or 2 players per team',
     example: [['Nigeria', 'NGA', 'Player One', 'PlayerOne'], ['Ghana', 'GHA', 'Player Two', 'PlayerTwo']],
