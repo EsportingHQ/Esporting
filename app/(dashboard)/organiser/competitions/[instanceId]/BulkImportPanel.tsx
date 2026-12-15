@@ -31,6 +31,16 @@ const GAME_GUIDE: Record<string, { size: string; example: string[][]; note: stri
     example: [['Abuja Kings', 'ABK', 'Sam Eke', 'KingSam'], ['Abuja Kings', 'ABK', 'Zee Musa', 'ZeeAim']],
     note: 'Use each player\'s PUBG in-game name.',
   },
+  'efootball-mobile': {
+    size: '1 or 2 players per team',
+    example: [['Nigeria', 'NGA', 'Player One', 'PlayerOne'], ['Ghana', 'GHA', 'Player Two', 'PlayerTwo']],
+    note: 'Use the in-game name. Tick "National teams" so the team name is saved as the country.',
+  },
+  'mlbb-women': {
+    size: '5 players per team (plus sub)',
+    example: [['Philippines', 'PHI', 'Player One', 'OneMage'], ['Philippines', 'PHI', 'Player Two', 'TwoJG']],
+    note: 'Women\'s division. The same country team can also have an Open squad; use the Game box to pick which.',
+  },
   mlbb: {
     size: '5 players per team (plus sub)',
     example: [['Kano Titans', 'KNT', 'Bala Sani', 'BalaMage'], ['Kano Titans', 'KNT', 'Emeka N', 'EmekaJG']],
@@ -73,6 +83,7 @@ export default function BulkImportPanel({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<'import' | 'logos' | 'clear' | null>(null);
   const [gameId, setGameId] = useState('');
+  const [national, setNational] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
@@ -125,6 +136,7 @@ export default function BulkImportPanel({
       p_comp: compId,
       p_teams: parsed,
       p_game: gameId || null,
+      p_national: national,
     });
     setBusy(null);
     if (error) return setError(error.message);
@@ -253,6 +265,14 @@ export default function BulkImportPanel({
                 </option>
               ))}
             </select>
+            <label className="flex items-center gap-1.5 text-xs text-text-primary">
+              <input
+                type="checkbox"
+                checked={national}
+                onChange={(e) => setNational(e.target.checked)}
+              />
+              National teams (team name is the country)
+            </label>
             <button
               type="button"
               onClick={downloadTemplate}

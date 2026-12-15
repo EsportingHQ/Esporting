@@ -8,6 +8,7 @@ import { useTeamDetail } from '@/hooks/useTeamDetail';
 import ScopeFilter from '@/components/profile/ScopeFilter';
 import { inScope, recordOf, sortNewestFirst, type MatchScope } from '@/lib/profile-form';
 import { useState } from 'react';
+import { flagEmoji } from '@/lib/countries';
 
 export function TeamDetailClient({ slug }: { slug: string }) {
 	const {
@@ -22,6 +23,20 @@ export function TeamDetailClient({ slug }: { slug: string }) {
 	const [scope, setScope] = useState<MatchScope>('all');
 	const form = sortNewestFirst(inScope(allForm, scope));
 	const record = recordOf(form);
+
+	// One team, one squad per game: group the players under each game they are entered for.
+	const rosterGroups: { game: string; players: typeof roster }[] = [];
+	for (const player of roster) {
+		const games = player.games.length ? player.games : ['Unassigned'];
+		for (const game of games) {
+			let group = rosterGroups.find((g) => g.game === game);
+			if (!group) {
+				group = { game, players: [] };
+				rosterGroups.push(group);
+			}
+			group.players.push(player);
+		}
+	}
 
 	if (isLoading) {
 		return (
@@ -85,12 +100,13 @@ export function TeamDetailClient({ slug }: { slug: string }) {
 						</div>
 						<div className="space-y-2">
 							<h1 className="font-display font-black text-3xl tracking-wider uppercase leading-tight">
+								{flagEmoji(team.country) && <span className="mr-2" aria-hidden="true">{flagEmoji(team.country)}</span>}
 								{team.name}
 							</h1>
 							<div className="flex flex-wrap items-center gap-4 text-xs font-data text-text-muted pt-1">
 								<span className="flex items-center gap-1">
 									<Shield className="w-3.5 h-3.5" />
-									<span>REGIONAL CLUB</span>
+									<span>{team.country && team.country.toLowerCase() === team.name.toLowerCase() ? 'NATIONAL TEAM' : 'REGIONAL CLUB'}</span>
 								</span>
 								<span className="flex items-center gap-1">
 									<Users className="w-3.5 h-3.5" />
@@ -109,28 +125,34 @@ export function TeamDetailClient({ slug }: { slug: string }) {
 							</h3>
 						</div>
 
-						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-							{roster.map((player) => (
-								<Link
-									key={player.id}
-									href={`/players/${player.id}`}
-								>
-									<div className="bg-bg-surface border border-border-line hover:border-accent-readout/30 rounded p-4 flex items-center justify-between transition-all">
-										<div>
-											<span className="block font-display font-black text-base text-text-primary uppercase">
-												{player.name}
-											</span>
-											<span className="text-[10px] text-text-muted font-data uppercase">
-												{player.role}
-											</span>
-										</div>
-										<span className="px-2 py-0.5 bg-bg-void border border-border-line text-[9px] font-display font-bold text-accent-readout tracking-wider uppercase rounded-sm">
-											{player.game}
-										</span>
-									</div>
-								</Link>
-							))}
-						</div>
+						{rosterGroups.map((g) => (
+							<div key={g.game} className="space-y-3">
+								<div className="flex items-center gap-2">
+									<span className="px-2 py-0.5 bg-bg-void border border-border-line text-[10px] font-display font-bold text-accent-readout tracking-wider uppercase rounded-sm">
+										{g.game}
+									</span>
+									<span className="text-[10px] text-text-muted font-data uppercase">
+										{g.players.length} players
+									</span>
+								</div>
+								<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+									{g.players.map((player) => (
+										<Link key={`${g.game}-${player.id}`} href={`/players/${player.id}`}>
+											<div className="bg-bg-surface border border-border-line hover:border-accent-readout/30 rounded p-4 flex items-center justify-between transition-all">
+												<div>
+													<span className="block font-display font-black text-base text-text-primary uppercase">
+														{player.name}
+													</span>
+													<span className="text-[10px] text-text-muted font-data uppercase">
+														{player.role}
+													</span>
+												</div>
+											</div>
+										</Link>
+									))}
+								</div>
+							</div>
+						))}
 					</div>
 
 					{/* Record and form */}

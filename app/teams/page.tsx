@@ -17,6 +17,7 @@ type Row = {
   slug: string;
   short_code: string | null;
   logo_url: string | null;
+  country: string | null;
   player_game_assignments: { is_active: boolean; game_titles: { name: string } | { name: string }[] | null }[] | null;
 };
 
@@ -26,7 +27,7 @@ export default async function TeamsPage() {
 
   const { data } = await supabase
     .from('teams')
-    .select('id, name, slug, short_code, logo_url, player_game_assignments(is_active, game_titles(name))')
+    .select('id, name, slug, short_code, logo_url, country, player_game_assignments(is_active, game_titles(name))')
     .is('deleted_at', null)
     .order('name', { ascending: true })
     .limit(1000);
@@ -44,6 +45,7 @@ export default async function TeamsPage() {
       slug: t.slug,
       shortCode: t.short_code,
       logoUrl: t.logo_url,
+      country: t.country,
       games: [...games].sort((a, b) => a.localeCompare(b)),
     };
   });

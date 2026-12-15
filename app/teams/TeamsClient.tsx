@@ -7,6 +7,7 @@ import { SearchInput } from '@/components/ui/SearchInput';
 import { GameIcon } from '@/components/ui/GameIcon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GAME_PROFILES, shortGameName } from '@/lib/games';
+import { flagEmoji, isAfrican } from '@/lib/countries';
 import { Filter, Shield, Users } from 'lucide-react';
 
 export interface TeamCard {
@@ -15,6 +16,7 @@ export interface TeamCard {
   slug: string;
   shortCode: string | null;
   logoUrl: string | null;
+  country: string | null;
   /** Game titles this team has a roster for */
   games: string[];
 }
@@ -22,6 +24,7 @@ export interface TeamCard {
 export default function TeamsClient({ teams }: { teams: TeamCard[] }) {
   const [query, setQuery] = useState('');
   const [game, setGame] = useState('all');
+  const [africaOnly, setAfricaOnly] = useState(false);
 
   const profile = GAME_PROFILES.find((g) => g.id === game);
   const shown = teams.filter((t) => {
@@ -29,7 +32,8 @@ export default function TeamsClient({ teams }: { teams: TeamCard[] }) {
     const matchesSearch =
       !q || t.name.toLowerCase().includes(q) || (t.shortCode ?? '').toLowerCase().includes(q) || t.games.some((g) => g.toLowerCase().includes(q));
     const matchesGame = game === 'all' || (!!profile?.matches && t.games.some((g) => profile.matches!(g.toLowerCase())));
-    return matchesSearch && matchesGame;
+    const matchesRegion = !africaOnly || isAfrican(t.country ?? t.name);
+    return matchesSearch && matchesGame && matchesRegion;
   });
 
   return (
@@ -70,6 +74,18 @@ export default function TeamsClient({ teams }: { teams: TeamCard[] }) {
               ))}
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setAfricaOnly((v) => !v)}
+            aria-pressed={africaOnly}
+            className={`px-3 py-1.5 font-display font-semibold rounded-xl border transition-all ${
+              africaOnly
+                ? 'bg-accent-primary text-white border-accent-primary font-bold'
+                : 'text-text-muted border-text-primary/[0.06] hover:text-text-primary'
+            }`}
+          >
+            African teams
+          </button>
           <span className="ml-auto font-data text-text-muted">
             {shown.length} of {teams.length} teams
           </span>
@@ -94,7 +110,10 @@ export default function TeamsClient({ teams }: { teams: TeamCard[] }) {
                   </div>
                 )}
                 <div className="min-w-0 space-y-1.5">
-                  <p className="font-display font-bold truncate">{t.name}</p>
+                  <p className="font-display font-bold truncate">
+                    {flagEmoji(t.country) && <span className="mr-1.5" aria-hidden="true">{flagEmoji(t.country)}</span>}
+                    {t.name}
+                  </p>
                   <div className="flex flex-wrap gap-1">
                     {t.games.length === 0 ? (
                       <span className="text-[10px] text-text-muted">No roster yet</span>

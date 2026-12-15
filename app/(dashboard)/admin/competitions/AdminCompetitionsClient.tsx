@@ -12,6 +12,7 @@ export type CompRow = {
 	status: string;
 	format: string;
 	starts_at: string | null;
+	organiser_id: string | null;
 	organiser: { display_name: string | null; username: string } | { display_name: string | null; username: string }[] | null;
 	comp_registrations: { id: string }[] | null;
 	matches: { status: string }[] | null;
@@ -30,11 +31,41 @@ function organiserName(o: CompRow['organiser']): string {
 	return p ? (p.display_name ?? p.username) : 'Admin';
 }
 
-export default function AdminCompetitionsClient({ competitions }: { competitions: CompRow[] }) {
+export default function AdminCompetitionsClient({
+	competitions,
+	organisers,
+}: {
+	competitions: CompRow[];
+	organisers: { id: string; name: string }[];
+}) {
 	const supabase = createClient();
 	const [rows, setRows] = useState(competitions);
 	const [confirmId, setConfirmId] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
+
+	// Hand a competition to an organiser (or take it back). They can then manage teams, rosters and fixtures.
+	async function assignOrganiser(c: CompRow, organiserId: string) {
+		setError(null);
+		const { data: me } = await supabase.auth.getUser();
+		const newId = organiserId || me.user?.id || null;
+		if (!newId) return;
+		const { error: updError } = await supabase
+			.from('comp_instances')
+			.update({ organiser_id: newId })
+			.eq('id', c.id);
+		if (updError) {
+			setError(updError.message);
+			return;
+		}
+		const person = organisers.find((o) => o.id === newId);
+		setRows((prev) =>
+			prev.map((r) =>
+				r.id === c.id
+					? { ...r, organiser_id: newId, organiser: person ? { display_name: person.name, username: person.name } : null }
+					: r,
+			),
+		);
+	}
 
 	async function handleDelete(c: CompRow) {
 		setError(null);
@@ -107,6 +138,19 @@ export default function AdminCompetitionsClient({ competitions }: { competitions
 									</p>
 								</div>
 								<div className="flex items-center gap-2">
+									<select
+										aria-label={`Organiser for ${c.name}`}
+										value={organisers.some((o) => o.id === c.organiser_id) ? (c.organiser_id ?? '') : ''}
+										onChange={(e) => assignOrganiser(c, e.target.value)}
+										className="bg-bg-void border border-border-line rounded px-2 py-2 text-xs text-text-primary max-w-[11rem]"
+									>
+										<option value="">Esporting HQ (no organiser)</option>
+										{organisers.map((o) => (
+											<option key={o.id} value={o.id}>
+												{o.name}
+											</option>
+										))}
+									</select>
 									<Link
 										href={`/organiser/competitions/${c.id}`}
 										className="text-xs font-display font-bold uppercase tracking-wider px-3 py-2 rounded border border-border-line text-text-primary hover:border-accent-readout/40"

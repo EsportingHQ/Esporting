@@ -18,6 +18,7 @@ export interface TeamDetail {
   slug: string;
   shortCode: string;
   logoUrl: string | null;
+  country: string | null;
 }
 
 export interface TeamPlayer {
@@ -25,6 +26,7 @@ export interface TeamPlayer {
   name: string;
   role: string;
   game: string;
+  games: string[];
 }
 
 export interface TeamCompetition {
@@ -59,7 +61,7 @@ export function useTeamDetail(slug: string) {
       try {
         const { data: teamRow, error: teamErr } = await supabase
           .from('teams')
-          .select('id, name, slug, short_code, logo_url')
+          .select('id, name, slug, short_code, logo_url, country')
           .eq(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug) ? 'id' : 'slug', slug)
           .single();
 
@@ -74,6 +76,7 @@ export function useTeamDetail(slug: string) {
           slug: teamRow.slug,
           shortCode: teamRow.short_code ?? '',
           logoUrl: teamRow.logo_url ?? null,
+          country: teamRow.country ?? null,
         });
 
         // Roster: current players, each with the games they are entered for.
@@ -113,6 +116,7 @@ export function useTeamDetail(slug: string) {
             name: p.gamertag,
             role: r.role ?? 'Player',
             game: [...(gamesByPlayer.get(p.id) ?? [])].join(' · ') || 'Unassigned',
+            games: [...(gamesByPlayer.get(p.id) ?? [])],
           });
         }
         setRoster(rosterList);

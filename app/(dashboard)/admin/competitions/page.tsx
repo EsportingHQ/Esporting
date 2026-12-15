@@ -33,5 +33,21 @@ export default async function AdminCompetitionsPage() {
 		.is('deleted_at', null)
 		.order('created_at', { ascending: false });
 
-	return <AdminCompetitionsClient competitions={(data ?? []) as unknown as CompRow[]} />;
+	// People who can be put in charge of a competition (organisers), for handing one over late
+	const { data: orgRows } = await supabase.from('organiser_profiles').select('user_id');
+	const orgIds = (orgRows ?? []).map((o: { user_id: string }) => o.user_id);
+	const { data: orgProfiles } = orgIds.length
+		? await supabase.from('profiles').select('id, display_name, username').in('id', orgIds)
+		: { data: [] as { id: string; display_name: string | null; username: string }[] };
+	const organisers = (orgProfiles ?? []).map((p: { id: string; display_name: string | null; username: string }) => ({
+		id: p.id,
+		name: p.display_name ?? p.username,
+	}));
+
+	return (
+		<AdminCompetitionsClient
+			competitions={(data ?? []) as unknown as CompRow[]}
+			organisers={organisers}
+		/>
+	);
 }
