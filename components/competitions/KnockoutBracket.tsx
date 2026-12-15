@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Trophy } from 'lucide-react';
+import { usePageVisible } from '@/hooks/usePageVisible';
 
 interface Team {
   id: string;
@@ -159,8 +160,11 @@ export default function KnockoutBracket({ compId, slug }: { compId: string; slug
   const [active, setActive] = useState(1);
   const scroller = useRef<HTMLDivElement>(null);
   const cols = useRef<Record<number, HTMLDivElement | null>>({});
+  const visible = usePageVisible();
 
   useEffect(() => {
+    // A bracket in a background tab holds no live connection; it reloads when the tab comes back
+    if (!visible) return;
     const supabase = createClient();
     let alive = true;
 
@@ -217,7 +221,7 @@ export default function KnockoutBracket({ compId, slug }: { compId: string; slug
       alive = false;
       supabase.removeChannel(channel);
     };
-  }, [compId]);
+  }, [compId, visible]);
 
   const rounds = useMemo(() => {
     const map = new Map<number, BracketMatch[]>();

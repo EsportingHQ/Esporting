@@ -9,6 +9,7 @@ import { TickerMatch } from '@/components/broadcast/broadcast-ticker';
 import { ToastMessage } from '@/components/ui/ScoreToast';
 import { useNotificationPrefs } from './useNotificationPrefs';
 import { useFavorites } from './useFavorites';
+import { usePageVisible } from './usePageVisible';
 
 export interface CompetitionGroup {
   id: string;
@@ -216,6 +217,10 @@ export function useLiveFeed(day: Date) {
   }, [favorites]);
   // Matches already known to be live, so a pop-up fires only when a match actually goes live
   const liveSeen = useRef<Set<string>>(new Set());
+  const liveInitialised = useRef(false);
+  // Latest "match is live" pop-up, callable from the polling path without re-creating the fetcher
+  const notifyLiveRef = useRef<(matchId: string) => void>(() => {});
+  const visible = usePageVisible();
 
   const addToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
@@ -319,7 +324,11 @@ export function useLiveFeed(day: Date) {
       .limit(100);
     const allLive = (liveData ?? []) as unknown as RawMatchRow[];
     setLiveTotal(allLive.length);
+    // A match that has just gone live (seen by polling, when no live connection is open) pops up for followers
+    const newlyLive = allLive.filter((r) => !liveSeen.current.has(r.id));
     liveSeen.current = new Set(allLive.map((r) => r.id));
+    if (liveInitialised.current) newlyLive.forEach((r) => notifyLiveRef.current(r.id));
+    liveInitialised.current = true;
     const liveRows = allLive.slice(0, 6);
     const { data: dayData } = await supabase
       .from('matches')
@@ -365,8 +374,14 @@ export function useLiveFeed(day: Date) {
   }, [dayStr]);
 
   useEffect(() => {
-    const supabase = createClient();
+    notifyLiveRef.current = (matchId: string) => {
+      if (prefs.matchStart) void notifyIfFollowed(createClient(), matchId);
+    };
+  }, [prefs.matchStart, notifyIfFollowed]);
 
+  // 1) First load (and whenever the day changes)
+  useEffect(() => {
+    const supabase = createClient();
     const load = async () => {
       setIsLoading(true);
       try {
@@ -377,62 +392,66 @@ export function useLiveFeed(day: Date) {
         setIsLoading(false);
       }
     };
-
     load();
+  }, [refetchGroups]);
 
-    // Subscribe to live score and status changes across all matches.
-    // On any relevant change, refetch the grouped feed — simplest
-    // correct approach given matches span many competitions at once.
+  const hasLive = liveTotal > 0;
+
+  // 2) Keeping fresh without a live connection: look again every 20 seconds (every 60 while a live
+  //    connection is also open as a safety net). Background tabs do not poll; they refresh on return.
+  useEffect(() => {
+    const supabase = createClient();
+    const tick = () => {
+      if (document.hidden) return;
+      refetchGroups(supabase).catch((err) => setError(err instanceof Error ? err : new Error(String(err))));
+    };
+    const timer = window.setInterval(tick, hasLive ? 60_000 : 20_000);
+    return () => window.clearInterval(timer);
+  }, [refetchGroups, hasLive]);
+
+  const firstVisibility = useRef(true);
+  useEffect(() => {
+    if (firstVisibility.current) {
+      firstVisibility.current = false;
+      return;
+    }
+    if (!visible) return;
+    // Back in the tab: refresh straight away so it never shows stale scores
+    const supabase = createClient();
+    const timer = window.setTimeout(() => {
+      refetchGroups(supabase).catch((err) => setError(err instanceof Error ? err : new Error(String(err))));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [visible, refetchGroups]);
+
+  // 3) The live connection: only while the tab is in front AND at least one match is live.
+  //    Free-plan Realtime allows 200 connections at once, so idle and background tabs must not hold one.
+  useEffect(() => {
+    if (!hasLive || !visible) return;
+    const supabase = createClient();
+    const refresh = () => {
+      refetchGroups(supabase).catch((err) => setError(err instanceof Error ? err : new Error(String(err))));
+    };
     const channel = supabase
       .channel('public-live-feed')
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'match_scores' },
-        () => {
-          refetchGroups(supabase).catch((err) =>
-            setError(err instanceof Error ? err : new Error(String(err))),
-          );
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'match_events' },
-        () => {
-          refetchGroups(supabase).catch((err) =>
-            setError(err instanceof Error ? err : new Error(String(err))),
-          );
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'match_maps' },
-        () => {
-          refetchGroups(supabase).catch((err) =>
-            setError(err instanceof Error ? err : new Error(String(err))),
-          );
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'matches' },
-        (payload) => {
-          const newRow = payload.new as { status?: string; id?: string };
-          // Pop up only when a match really goes live, and only for matches the person follows
-          if (newRow.status === 'live' && newRow.id && !liveSeen.current.has(newRow.id)) {
-            liveSeen.current.add(newRow.id);
-            if (prefs.matchStart) void notifyIfFollowed(supabase, newRow.id);
-          }
-          refetchGroups(supabase).catch((err) =>
-            setError(err instanceof Error ? err : new Error(String(err))),
-          );
-        },
-      )
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'match_scores' }, refresh)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'match_events' }, refresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'match_maps' }, refresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'matches' }, (payload) => {
+        const newRow = payload.new as { status?: string; id?: string };
+        // Pop up only when a match really goes live, and only for matches the person follows
+        if (newRow.status === 'live' && newRow.id && !liveSeen.current.has(newRow.id)) {
+          liveSeen.current.add(newRow.id);
+          notifyLiveRef.current(newRow.id);
+        }
+        refresh();
+      })
       .subscribe();
 
     return () => {
       channel.unsubscribe();
     };
-  }, [refetchGroups, prefs.matchStart, notifyIfFollowed]);
+  }, [refetchGroups, hasLive, visible]);
 
   const liveCount = liveTotal;
 
