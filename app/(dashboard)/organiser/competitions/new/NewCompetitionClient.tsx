@@ -23,6 +23,8 @@ type StageInput = {
   best_of: number;
   qualify_mode?: 'auto' | 'manual';
   qualifiers_per_group?: number;
+  /** Slug of the game this stage belongs to (set when the competition has several games) */
+  game_slug?: string;
 };
 
 export default function NewCompetitionClient({ existingSeries, gameTitles }: Props) {
@@ -45,6 +47,9 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
   const [endDate, setEndDate] = useState('');
 
   const [selectedGames, setSelectedGames] = useState<string[]>([]);
+  // Each game can have its own format when the competition covers several games
+  const [gameFormats, setGameFormats] = useState<Record<string, string>>({});
+  const multiGame = selectedGames.length > 1;
 
   const [stages, setStages] = useState<StageInput[]>([
     { name: 'Group Stage', stage_type: 'group', stage_order: 1, best_of: 1 },
@@ -56,33 +61,82 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
   // Suggested stages for each format. They replace the list only while the organiser
   // has not renamed or added anything of their own.
   const PRESET_NAMES = ['Group Stage', 'Knockout Playoffs', 'Knockout', 'League', 'Ranking'];
+  function presetStages(next: string, slug?: string): StageInput[] {
+    const tag = slug ? { game_slug: slug } : {};
+    const k = (order: number): StageInput => ({
+      name: 'Knockout Playoffs',
+      stage_type: 'knockout',
+      stage_order: order,
+      best_of: 1,
+      qualify_mode: 'auto',
+      qualifiers_per_group: 2,
+      ...tag,
+    });
+    if (next === 'group+knockout') {
+      return [{ name: 'Group Stage', stage_type: 'group', stage_order: 1, best_of: 1, ...tag }, k(2)];
+    }
+    if (next === 'knockout') return [{ ...k(1), name: 'Knockout' }];
+    if (next === 'ranking') return [{ name: 'Ranking', stage_type: 'ranking', stage_order: 1, best_of: 1, ...tag }];
+    return [{ name: 'League', stage_type: 'league', stage_order: 1, best_of: 1, ...tag }];
+  }
+
   function changeFormat(next: string) {
     setFormat(next);
     setStages((prev) => {
       const untouched = prev.every((s) => !s.name || PRESET_NAMES.includes(s.name));
-      if (!untouched) return prev;
-      const k = (order: number): StageInput => ({
-        name: 'Knockout Playoffs',
-        stage_type: 'knockout',
-        stage_order: order,
-        best_of: 1,
-        qualify_mode: 'auto',
-        qualifiers_per_group: 2,
-      });
-      if (next === 'group+knockout') {
-        return [{ name: 'Group Stage', stage_type: 'group', stage_order: 1, best_of: 1 }, k(2)];
+      return untouched ? presetStages(next) : prev;
+    });
+  }
+
+  // Multi-game: set the format of one game. That game's stages are replaced by the suggested ones.
+  function changeGameFormat(slug: string, next: string) {
+    setGameFormats((prev) => ({ ...prev, [slug]: next }));
+    setStages((prev) => {
+      const out: StageInput[] = [];
+      let placed = false;
+      for (const st of prev) {
+        if (st.game_slug === slug) {
+          if (!placed) {
+            out.push(...presetStages(next, slug));
+            placed = true;
+          }
+        } else out.push(st);
       }
-      if (next === 'knockout') return [{ ...k(1), name: 'Knockout' }];
-      if (next === 'league') return [{ name: 'League', stage_type: 'league', stage_order: 1, best_of: 1 }];
-      if (next === 'ranking') return [{ name: 'Ranking', stage_type: 'ranking', stage_order: 1, best_of: 1 }];
-      return prev;
+      if (!placed) out.push(...presetStages(next, slug));
+      return out;
     });
   }
 
   function toggleGame(slug: string) {
-    setSelectedGames((prev) =>
-      prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug]
-    );
+    const prev = selectedGames;
+    const next = prev.includes(slug) ? prev.filter((x) => x !== slug) : [...prev, slug];
+    setSelectedGames(next);
+
+    if (next.length > 1) {
+      if (prev.length === 1) {
+        // Moving to several games: the stages so far belong to the first game, the new game gets its own
+        const first = prev[0];
+        const firstFormat = gameFormats[first] ?? format;
+        const fmt = gameFormats[slug] ?? format;
+        setGameFormats((g) => ({ ...g, [first]: firstFormat, [slug]: fmt }));
+        setStages((st) => [...st.map((x) => ({ ...x, game_slug: first })), ...presetStages(fmt, slug)]);
+      } else if (!prev.includes(slug)) {
+        const fmt = gameFormats[slug] ?? format;
+        setGameFormats((g) => ({ ...g, [slug]: fmt }));
+        setStages((st) => [...st, ...presetStages(fmt, slug)]);
+      } else {
+        setStages((st) => st.filter((x) => x.game_slug !== slug));
+      }
+    } else {
+      // Back to one game (or none): stages are shared again
+      const keep = next[0];
+      const keepFormat = keep ? (gameFormats[keep] ?? format) : format;
+      setFormat(keepFormat);
+      setStages((st) => {
+        const mine = st.filter((x) => !x.game_slug || x.game_slug === keep).map((x) => ({ ...x, game_slug: undefined }));
+        return mine.length ? mine : presetStages(keepFormat);
+      });
+    }
   }
 
   function updateStage(index: number, field: keyof StageInput, value: string | number) {
@@ -94,12 +148,20 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
   function addStage() {
     setStages((prev) => [
       ...prev,
-      { name: '', stage_type: 'knockout', stage_order: prev.length + 1, best_of: 1 },
+      { name: '', stage_type: 'knockout', stage_order: prev.length + 1, best_of: 1, ...(selectedGames.length > 1 ? { game_slug: selectedGames[0] } : {}) },
     ]);
   }
 
   function removeStage(index: number) {
     setStages((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  // The label shown for the competition as a whole. With several games, a knockout anywhere keeps the bracket tab visible.
+  function competitionFormat(): string {
+    if (!multiGame) return format;
+    const fmts = selectedGames.map((g) => gameFormats[g] ?? format);
+    if (fmts.every((f) => f === fmts[0])) return fmts[0];
+    return fmts.some((f) => f === 'knockout' || f === 'group+knockout') ? 'group+knockout' : fmts[0];
   }
 
   async function handleSubmit() {
@@ -126,6 +188,15 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
       return;
     }
 
+    // A stage belongs to one game and keeps its place relative to that game's other stages.
+    const orderedStages = stages
+      .filter((s) => s.name)
+      .map((s, i) => ({ ...s, stage_order: i + 1 }));
+    if (multiGame && orderedStages.some((s) => !s.game_slug)) {
+      setError('Pick a game for every stage');
+      return;
+    }
+
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -134,14 +205,18 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
       const body: Record<string, unknown> = {
         instance_name: instanceName,
         edition_label: editionLabel || null,
-        format,
+        format: competitionFormat(),
         prize_pool: prizePool || null,
         banner_url: bannerUrl || null,
         starts_at: `${startDate}T00:00:00+01:00`,
         ends_at: `${endDate}T23:59:59+01:00`,
         description: description || null,
         game_title_slugs: selectedGames,
-        stages: stages.filter((s) => s.name),
+        stages: orderedStages.map((st) => {
+          const rest: Omit<StageInput, 'game_slug'> & { game_slug?: string } = { ...st };
+          delete rest.game_slug;
+          return rest;
+        }),
       };
 
       if (seriesMode === 'new') {
@@ -165,6 +240,17 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Failed to create competition');
+
+      // Tie each stage to its game
+      if (multiGame) {
+        const created = (data.competition.stages ?? []) as { id: string }[];
+        for (let i = 0; i < created.length; i++) {
+          const gameId = gameTitles.find((g) => g.slug === orderedStages[i]?.game_slug)?.id;
+          if (!gameId) continue;
+          const { error: tagError } = await supabase.from('comp_stages').update({ game_title_id: gameId }).eq('id', created[i].id);
+          if (tagError) throw new Error(`Competition created, but a stage could not be tied to its game: ${tagError.message}`);
+        }
+      }
 
       if (region.trim()) {
         // Region is saved right after creation (the organiser may update their own competition)
@@ -346,6 +432,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
         </div>
 
         {/* Format */}
+        {!multiGame && (
         <div className="space-y-1">
           <label className="block text-[10px] font-display font-bold text-text-muted uppercase tracking-wider">
             Tournament Format
@@ -361,6 +448,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
             <option value="ranking">Ranking (BR Lobby Accumulator)</option>
           </select>
         </div>
+        )}
 
         {/* Description */}
         <div className="space-y-1">
@@ -400,6 +488,40 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
           </div>
         </div>
 
+        {multiGame && (
+          <div className="space-y-2">
+            <label className="block text-[10px] font-display font-bold text-text-muted uppercase tracking-wider">
+              Format for each game
+            </label>
+            <p className="text-[11px] text-text-muted">
+              Each game can run differently, for example a league and knockout for one game and a straight knockout for another.
+              Changing a game&apos;s format replaces that game&apos;s stages below with the suggested ones.
+            </p>
+            <div className="space-y-2">
+              {selectedGames.map((slug) => {
+                const g = gameTitles.find((x) => x.slug === slug);
+                return (
+                  <div key={slug} className="flex items-center gap-3">
+                    <span className="w-28 shrink-0 text-xs font-display font-bold uppercase text-text-primary">
+                      {g ? shortGameName(g.name) : slug}
+                    </span>
+                    <select
+                      value={gameFormats[slug] ?? format}
+                      onChange={(e) => changeGameFormat(slug, e.target.value)}
+                      className="flex-1 bg-bg-void border border-border-line rounded px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent-readout transition-colors"
+                    >
+                      <option value="league">League (Round-Robin with Standings Table)</option>
+                      <option value="knockout">Knockout (Bracket Elimination)</option>
+                      <option value="group+knockout">Group Stage + Knockout Playoffs</option>
+                      <option value="ranking">Ranking (BR Lobby Accumulator)</option>
+                    </select>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Stages list */}
         <div className="space-y-3 pt-2">
           <label className="block text-[10px] font-display font-bold text-text-muted uppercase tracking-wider">
@@ -409,6 +531,23 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
             {stages.map((stage, i) => (
               <div key={i} className="space-y-2">
               <div className="flex gap-2 items-center">
+                {multiGame && (
+                  <select
+                    value={stage.game_slug ?? ''}
+                    onChange={(e) => updateStage(i, 'game_slug', e.target.value)}
+                    className="bg-bg-void border border-border-line rounded px-2 py-2 text-xs text-text-primary w-28 shrink-0"
+                    aria-label="Game for this stage"
+                  >
+                    {selectedGames.map((slug) => {
+                      const g = gameTitles.find((x) => x.slug === slug);
+                      return (
+                        <option key={slug} value={slug}>
+                          {g ? shortGameName(g.name) : slug}
+                        </option>
+                      );
+                    })}
+                  </select>
+                )}
                 <input
                   placeholder="Stage name (e.g. Group Stage)"
                   value={stage.name}

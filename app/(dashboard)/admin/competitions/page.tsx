@@ -26,7 +26,7 @@ export default async function AdminCompetitionsPage() {
 		.from('comp_instances')
 		.select(
 			`id, name, slug, status, format, starts_at, organiser_id,
-			 organiser:profiles!comp_instances_organiser_id_fkey(display_name, username),
+			 organiser:profiles!fk_comp_instances_organiser(display_name, username),
 			 comp_registrations(id),
 			 matches(status)`,
 		)
