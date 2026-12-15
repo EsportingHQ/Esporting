@@ -15,6 +15,7 @@ type Stage = {
   qualifiers_per_group?: number | null;
   bracket_teams?: number | null;
   game_title_id?: string | null;
+  points_mode?: string | null;
 };
 type PreviewRow = { group: string | null; round: string; home: string; away: string; game: string };
 
@@ -120,6 +121,7 @@ export default function StageFixtures({
     qualify_mode?: string;
     qualifiers_per_group?: number;
     bracket_teams?: number | null;
+    points_mode?: string;
   }) {
     setMsg(null);
     setPreview(null);
@@ -331,6 +333,20 @@ export default function StageFixtures({
                   onChange={(e) => { setGroups(Math.max(1, Number(e.target.value) || 1)); setPreview(null); }}
                   className={`${input} w-16`}
                 />
+              </label>
+            )}
+            {type !== 'knockout' && (
+              <label className="flex items-center gap-2 text-text-muted">
+                Points
+                <select
+                  value={stage.points_mode ?? 'per_game'}
+                  disabled={locked || busy !== null}
+                  onChange={(e) => changeStage({ points_mode: e.target.value })}
+                  className={input}
+                >
+                  <option value="per_game">Per game (every leg counts)</option>
+                  <option value="per_series">Per series (two legs count once)</option>
+                </select>
               </label>
             )}
             {type !== 'knockout' && (
