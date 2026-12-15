@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { matchKey } from '@/lib/team-import';
 
 type Stage = {
   id: string;
@@ -13,6 +14,7 @@ type Stage = {
   qualify_mode?: string | null;
   qualifiers_per_group?: number | null;
   bracket_teams?: number | null;
+  game_title_id?: string | null;
 };
 type PreviewRow = { group: string | null; round: string; home: string; away: string; game: string };
 
@@ -40,7 +42,7 @@ export default function StageFixtures({
   stage,
   fixtureCount,
   teamCount,
-  teams,
+  teams: allTeams,
   locked,
   followsGroups = false,
 }: {
@@ -54,14 +56,55 @@ export default function StageFixtures({
 }) {
   const router = useRouter();
   const [supabase] = useState(() => createClient());
+  // A stage tied to one game only involves the teams entered in that game, and keeps its own groups
+  const gameStage = !!stage.game_title_id;
+  const [gameTeams, setGameTeams] = useState<{ id: string; name: string; manual_group: number | null }[] | null>(null);
+  const teams = gameStage ? (gameTeams ?? []) : allTeams;
+  const count = gameStage ? teams.length : teamCount;
   const [groups, setGroups] = useState(2);
   const [mode, setMode] = useState<'auto' | 'manual'>(
-    teams.length > 0 && teams.every((t) => t.manual_group) ? 'manual' : 'auto',
+    !gameStage && teams.length > 0 && teams.every((t) => t.manual_group) ? 'manual' : 'auto',
   );
   const [assign, setAssign] = useState<Record<string, number>>(() =>
-    Object.fromEntries(teams.filter((t) => t.manual_group).map((t) => [t.id, t.manual_group as number])),
+    gameStage ? {} : Object.fromEntries(teams.filter((t) => t.manual_group).map((t) => [t.id, t.manual_group as number])),
   );
   const [savedAssign, setSavedAssign] = useState<Record<string, number>>(assign);
+  const [pasteText, setPasteText] = useState('');
+  const [pasteMsg, setPasteMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!gameStage) return;
+    let cancelled = false;
+    (async () => {
+      const [{ data: pga }, { data: grp }] = await Promise.all([
+        supabase
+          .from('player_game_assignments')
+          .select('team_id')
+          .eq('comp_instance_id', compId)
+          .eq('game_title_id', stage.game_title_id as string)
+          .eq('is_active', true),
+        supabase.from('stage_group_assignments').select('team_id, grp').eq('stage_id', stage.id),
+      ]);
+      if (cancelled) return;
+      const entered = new Set((pga ?? []).map((r: { team_id: string }) => r.team_id));
+      const saved = new Map((grp ?? []).map((r: { team_id: string; grp: number }) => [r.team_id, r.grp]));
+      const list = allTeams
+        .filter((t) => entered.has(t.id))
+        .map((t) => ({ ...t, manual_group: saved.get(t.id) ?? null }));
+      const map = Object.fromEntries(list.filter((t) => t.manual_group).map((t) => [t.id, t.manual_group as number]));
+      setGameTeams(list);
+      setAssign(map);
+      setSavedAssign(map);
+      if (list.length > 0 && list.every((t) => t.manual_group)) {
+        setMode('manual');
+        setGroups(Math.max(2, ...Object.values(map)));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameStage, stage.id, stage.game_title_id, compId]);
   const [double, setDouble] = useState(false);
   const [perDay, setPerDay] = useState(2);
   const [seed, setSeed] = useState(() => Math.random() * 1.8 - 0.9);
@@ -94,7 +137,9 @@ export default function StageFixtures({
     setBusy('groups');
     setMsg(null);
     const payload = Object.entries(list).map(([team_id, group]) => ({ team_id, group }));
-    const { error } = await supabase.rpc('set_manual_groups', { p_comp: compId, p_assignments: payload });
+    const { error } = gameStage
+      ? await supabase.rpc('set_stage_groups', { p_comp: compId, p_stage: stage.id, p_assignments: payload })
+      : await supabase.rpc('set_manual_groups', { p_comp: compId, p_assignments: payload });
     setBusy(null);
     if (error) {
       setMsg({ text: error.message, ok: false });
@@ -103,6 +148,50 @@ export default function StageFixtures({
     setSavedAssign(list);
     setPreview(null);
     return true;
+  }
+
+  // Paste groups such as "Group A: Nigeria, Ghana, Kenya" (one group per line), or "Group A" followed by team lines.
+  function applyPaste() {
+    const byKey = new Map(teams.map((t) => [matchKey(t.name), t.id]));
+    const next: Record<string, number> = {};
+    const unknown: string[] = [];
+    let current = 0;
+    let highest = 0;
+    const toNumber = (label: string) => (/^\d+$/.test(label) ? Number(label) : label.toUpperCase().charCodeAt(0) - 64);
+    for (const raw of pasteText.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      const withTeams = line.match(/^(?:group\s+)?([A-Za-z]|\d{1,2})\s*[:\-–]\s*(.+)$/i);
+      const headerOnly = line.match(/^group\s+([A-Za-z]|\d{1,2})\s*:?$/i);
+      let names: string[];
+      if (withTeams) {
+        current = toNumber(withTeams[1]);
+        names = withTeams[2].split(/[,;|]/);
+      } else if (headerOnly) {
+        current = toNumber(headerOnly[1]);
+        continue;
+      } else {
+        names = line.split(/[,;|]/);
+      }
+      if (current < 1 || current > 26) continue;
+      for (const name of names.map((n) => n.trim()).filter(Boolean)) {
+        const id = byKey.get(matchKey(name));
+        if (id) {
+          next[id] = current;
+          highest = Math.max(highest, current);
+        } else unknown.push(name);
+      }
+    }
+    setAssign(next);
+    if (highest > 0) setGroups(Math.max(highest, 1));
+    setPreview(null);
+    const placed = Object.keys(next).length;
+    const missing = teams.length - placed;
+    setPasteMsg(
+      `${placed} team${placed === 1 ? '' : 's'} placed in ${highest} group${highest === 1 ? '' : 's'}.` +
+        (missing > 0 ? ` ${missing} still not placed.` : '') +
+        (unknown.length ? ` Not recognised (check the spelling or enter the team first): ${unknown.join(', ')}.` : ''),
+    );
   }
 
   async function switchMode(next: 'auto' | 'manual') {
@@ -237,7 +326,7 @@ export default function StageFixtures({
                 <input
                   type="number"
                   min={1}
-                  max={16}
+                  max={26}
                   value={groups}
                   onChange={(e) => { setGroups(Math.max(1, Number(e.target.value) || 1)); setPreview(null); }}
                   className={`${input} w-16`}
@@ -252,7 +341,7 @@ export default function StageFixtures({
             )}
           </div>
           <p className="text-text-muted">
-            {teamCount} teams registered. {TYPE_HELP[type]}
+            {count} teams {gameStage ? 'entered in this game' : 'registered'}. {TYPE_HELP[type]}
           </p>
           {type === 'knockout' && (
             <div className="space-y-2 border border-border-line rounded p-3 bg-bg-void">
@@ -307,7 +396,7 @@ export default function StageFixtures({
                       type="number"
                       min={2}
                       max={64}
-                      defaultValue={stage.bracket_teams ?? Math.max(teamCount, 2)}
+                      defaultValue={stage.bracket_teams ?? Math.max(count, 2)}
                       disabled={locked}
                       onBlur={(e) => {
                         const v = Math.min(64, Math.max(2, Number(e.target.value) || 2));
@@ -325,7 +414,30 @@ export default function StageFixtures({
           )}
           {type === 'group' && mode === 'manual' && (
             <div className="space-y-2 border border-border-line rounded p-3 bg-bg-void">
-              <p className="text-text-muted">Choose a group for every team. Each group needs at least 2 teams.</p>
+              <p className="text-text-muted">
+                Groups can be any size. Choose a group for every team, or paste them all at once. Each group needs at least 2 teams.
+              </p>
+              <div className="space-y-1">
+                <textarea
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                  placeholder={'Group A: Nigeria, Ghana, Kenya, Egypt, Morocco\nGroup B: Brazil, France, Spain, Japan, Korea, Mexico'}
+                  rows={4}
+                  disabled={locked}
+                  className={`${input} w-full font-data`}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={locked || !pasteText.trim() || teams.length === 0}
+                    onClick={applyPaste}
+                    className={`${btn} bg-bg-surface border border-border-line text-text-primary`}
+                  >
+                    Place teams from this list
+                  </button>
+                  {pasteMsg && <span className="text-text-muted">{pasteMsg}</span>}
+                </div>
+              </div>
               <div className="grid sm:grid-cols-2 gap-2">
                 {teams.map((t) => (
                   <label key={t.id} className="flex items-center justify-between gap-2">
@@ -366,20 +478,22 @@ export default function StageFixtures({
               </button>
             </div>
           )}
-          {type === 'group' && mode === 'auto' && teamCount >= 2 && (
+          {type === 'group' && mode === 'auto' && count >= 2 && (
             <p className="text-text-muted">
-              {groups > teamCount / 2
-                ? `Too many groups: each group needs at least 2 teams, so ${Math.floor(teamCount / 2)} is the most.`
-                : `${teamCount} teams in ${groups} group${groups > 1 ? 's' : ''}: ${splitText(teamCount, groups)}.`}
+              {groups > count / 2
+                ? `Too many groups: each group needs at least 2 teams, so ${Math.floor(count / 2)} is the most.`
+                : `${count} teams in ${groups} group${groups > 1 ? 's' : ''}: ${splitText(count, groups)}.`}
             </p>
           )}
-          {teamCount < 2 && (
-            <p className="text-state-alert">Register at least 2 teams in the Teams tab first.</p>
+          {count < 2 && (
+            <p className="text-state-alert">
+              {gameStage ? 'Enter at least 2 teams in this game (Teams tab, pick the game) first.' : 'Register at least 2 teams in the Teams tab first.'}
+            </p>
           )}
 
           {!preview ? (
             <button
-              disabled={busy !== null || locked || teamCount < 2 || !manualReady}
+              disabled={busy !== null || locked || count < 2 || !manualReady}
               onClick={() => doPreview()}
               className={`${btn} bg-accent-readout text-bg-void`}
             >
