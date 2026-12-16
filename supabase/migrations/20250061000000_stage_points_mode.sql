@@ -4,3 +4,4 @@ ALTER TABLE comp_stages ADD COLUMN IF NOT EXISTS points_mode text NOT NULL DEFAU
 ALTER TABLE comp_stages DROP CONSTRAINT IF EXISTS comp_stages_points_mode_valid;
 ALTER TABLE comp_stages ADD CONSTRAINT comp_stages_points_mode_valid CHECK (points_mode IN ('per_game','per_series'));
 -- NOTE: full recompute_stage_standings body lives in the production database; see session transcript.
+-- (Full recompute_stage_standings body, including per-series logic and the GSL ordering added in 20250063, lives in production; recreate from there.)

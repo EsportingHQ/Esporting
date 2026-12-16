@@ -35,6 +35,7 @@ function splitText(teams: number, groups: number): string {
 const TYPE_HELP: Record<string, string> = {
   league: 'Everyone plays everyone.',
   group: 'Teams play each other inside their group. Let us draw the groups evenly, or pick them yourself.',
+  gsl: 'Groups of exactly 4 teams, GSL style: two opening matches, a winners match, an elimination match and a decider. The top two go through. Each group is drawn evenly, or pick them yourself.',
   double_elimination: 'Winners bracket and losers bracket are created together. A team is out after two defeats. The winners-bracket champion meets the losers-bracket champion in the grand final. If the losers-bracket champion wins it, one more decider is played automatically.',
   knockout: 'The whole bracket is created at once. If the number of teams is not 2, 4, 8, 16..., some teams skip round 1. Winners move into the next round on their own.',
 };
@@ -115,6 +116,7 @@ export default function StageFixtures({
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
 
   const type = stage.stage_type;
+  const isGroupy = type === 'group' || type === 'gsl';
   const isKO = type === 'knockout' || type === 'double_elimination';
 
   async function changeStage(patch: {
@@ -289,6 +291,7 @@ export default function StageFixtures({
               >
                 <option value="league">League (everyone plays everyone)</option>
                 <option value="group">Groups</option>
+                <option value="gsl">GSL groups (4 teams)</option>
                 <option value="knockout">Knockout</option>
                 <option value="double_elimination">Double elimination</option>
               </select>
@@ -308,7 +311,7 @@ export default function StageFixtures({
                 className={`${input} w-16`}
               />
             </label>
-            {type === 'group' && (
+            {isGroupy && (
               <div className="flex items-center gap-1 bg-bg-void border border-border-line rounded p-0.5">
                 {(['auto', 'manual'] as const).map((m) => (
                   <button
@@ -325,7 +328,7 @@ export default function StageFixtures({
                 ))}
               </div>
             )}
-            {type === 'group' && (
+            {isGroupy && (
               <label className="flex items-center gap-2 text-text-muted">
                 Groups
                 <input
@@ -338,7 +341,7 @@ export default function StageFixtures({
                 />
               </label>
             )}
-            {!isKO && (
+            {!isKO && type !== 'gsl' && (
               <label className="flex items-center gap-2 text-text-muted">
                 Points
                 <select
@@ -352,7 +355,7 @@ export default function StageFixtures({
                 </select>
               </label>
             )}
-            {!isKO && (
+            {!isKO && type !== 'gsl' && (
               <label className="flex items-center gap-2 text-text-muted">
                 <input type="checkbox" checked={double} onChange={(e) => { setDouble(e.target.checked); setPreview(null); }} />
                 Home and away (two legs)
@@ -431,7 +434,7 @@ export default function StageFixtures({
               )}
             </div>
           )}
-          {type === 'group' && mode === 'manual' && (
+          {isGroupy && mode === 'manual' && (
             <div className="space-y-2 border border-border-line rounded p-3 bg-bg-void">
               <p className="text-text-muted">
                 Groups can be any size. Choose a group for every team, or paste them all at once. Each group needs at least 2 teams.
@@ -497,7 +500,7 @@ export default function StageFixtures({
               </button>
             </div>
           )}
-          {type === 'group' && mode === 'auto' && count >= 2 && (
+          {isGroupy && mode === 'auto' && count >= 2 && (
             <p className="text-text-muted">
               {groups > count / 2
                 ? `Too many groups: each group needs at least 2 teams, so ${Math.floor(count / 2)} is the most.`

@@ -801,7 +801,7 @@ export default function CompetitionDetailClient({
 							compId={instance.id}
 							stage={st}
 							followsGroups={stages.some(
-								(o) => o.stage_order < st.stage_order && ['group', 'league'].includes(o.stage_type),
+								(o) => o.stage_order < st.stage_order && ['group', 'gsl', 'league'].includes(o.stage_type),
 							)}
 							fixtureCount={matches.filter((m) => m.stage_id === st.id).length}
 							teamCount={approvedTeams}

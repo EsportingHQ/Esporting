@@ -67,6 +67,7 @@ export default function AddStage({
         <select value={type} onChange={(e) => setType(e.target.value)} className={input}>
           <option value="league">League</option>
           <option value="group">Groups</option>
+          <option value="gsl">GSL groups (4 teams)</option>
           <option value="knockout">Knockout</option>
           <option value="double_elimination">Double elimination</option>
           <option value="ranking">Ranking (Battle Royale)</option>

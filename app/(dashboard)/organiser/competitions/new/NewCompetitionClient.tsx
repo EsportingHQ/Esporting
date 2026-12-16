@@ -23,6 +23,8 @@ type StageInput = {
   best_of: number;
   qualify_mode?: 'auto' | 'manual';
   qualifiers_per_group?: number;
+  /** Group and league stages: does every game count for points, or does a two-game pairing count once? */
+  points_mode?: 'per_game' | 'per_series';
   /** Slug of the game this stage belongs to (set when the competition has several games) */
   game_slug?: string;
 };
@@ -60,7 +62,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
 
   // Suggested stages for each format. They replace the list only while the organiser
   // has not renamed or added anything of their own.
-  const PRESET_NAMES = ['Group Stage', 'Knockout Playoffs', 'Knockout', 'Double Elimination', 'League', 'Ranking'];
+  const PRESET_NAMES = ['GSL Groups', 'Group Stage', 'Knockout Playoffs', 'Knockout', 'Double Elimination', 'League', 'Ranking'];
   function presetStages(next: string, slug?: string): StageInput[] {
     const tag = slug ? { game_slug: slug } : {};
     const k = (order: number): StageInput => ({
@@ -74,6 +76,9 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
     });
     if (next === 'group+knockout') {
       return [{ name: 'Group Stage', stage_type: 'group', stage_order: 1, best_of: 1, ...tag }, k(2)];
+    }
+    if (next === 'gsl+knockout') {
+      return [{ name: 'GSL Groups', stage_type: 'gsl', stage_order: 1, best_of: 3, ...tag }, { ...k(2), best_of: 3 }];
     }
     if (next === 'knockout') return [{ ...k(1), name: 'Knockout' }];
     if (next === 'double_elimination') return [{ ...k(1), name: 'Double Elimination', stage_type: 'double_elimination' }];
@@ -159,8 +164,9 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
 
   // The label shown for the competition as a whole. With several games, a knockout anywhere keeps the bracket tab visible.
   function competitionFormat(): string {
-    if (!multiGame) return format;
-    const fmts = selectedGames.map((g) => gameFormats[g] ?? format);
+    const db = (f: string) => (f === 'gsl+knockout' ? 'group+knockout' : f);
+    if (!multiGame) return db(format);
+    const fmts = selectedGames.map((g) => db(gameFormats[g] ?? format));
     if (fmts.every((f) => f === fmts[0])) return fmts[0];
     return fmts.some((f) => f === 'knockout' || f === 'double_elimination' || f === 'group+knockout') ? 'group+knockout' : fmts[0];
   }
@@ -241,6 +247,16 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Failed to create competition');
+
+      // Points rule for group and league stages
+      {
+        const made = (data.competition.stages ?? []) as { id: string }[];
+        for (let i = 0; i < made.length; i++) {
+          if (orderedStages[i]?.points_mode !== 'per_series') continue;
+          const { error: pmError } = await supabase.from('comp_stages').update({ points_mode: 'per_series' }).eq('id', made[i].id);
+          if (pmError) throw new Error(`Competition created, but the points rule could not be saved: ${pmError.message}`);
+        }
+      }
 
       // Tie each stage to its game
       if (multiGame) {
@@ -447,6 +463,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
             <option value="knockout">Knockout (Bracket Elimination)</option>
             <option value="double_elimination">Double Elimination (Winners + Losers Bracket)</option>
             <option value="group+knockout">Group Stage + Knockout Playoffs</option>
+            <option value="gsl+knockout">GSL Groups (4 teams) + Single Elimination Playoffs</option>
             <option value="ranking">Ranking (BR Lobby Accumulator)</option>
           </select>
         </div>
@@ -516,6 +533,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
                       <option value="knockout">Knockout (Bracket Elimination)</option>
             <option value="double_elimination">Double Elimination (Winners + Losers Bracket)</option>
                       <option value="group+knockout">Group Stage + Knockout Playoffs</option>
+            <option value="gsl+knockout">GSL Groups (4 teams) + Single Elimination Playoffs</option>
                       <option value="ranking">Ranking (BR Lobby Accumulator)</option>
                     </select>
                   </div>
@@ -564,6 +582,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
                 >
                   <option value="league">League</option>
                   <option value="group">Group</option>
+                  <option value="gsl">GSL Group (4 teams)</option>
                   <option value="knockout">Knockout</option>
                   <option value="double_elimination">Double Elimination</option>
                   <option value="ranking">Ranking</option>
@@ -589,6 +608,22 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
+              {(stage.stage_type === 'group' || stage.stage_type === 'league') && (
+                <div className="flex flex-wrap items-center gap-2 pl-1 text-xs text-text-muted">
+                  <span>Points</span>
+                  <select
+                    value={stage.points_mode ?? 'per_game'}
+                    onChange={(e) => updateStage(i, 'points_mode', e.target.value)}
+                    className="bg-bg-void border border-border-line rounded px-2 py-1 text-xs text-text-primary"
+                  >
+                    <option value="per_game">Per game (every game counts)</option>
+                    <option value="per_series">Per series (a two-game pairing counts once)</option>
+                  </select>
+                </div>
+              )}
+              {(stage.stage_type === 'knockout' || stage.stage_type === 'double_elimination') && (
+                <p className="pl-1 text-[11px] text-text-muted">Knockouts use elimination, not points.</p>
+              )}
               {(stage.stage_type === 'knockout' || stage.stage_type === 'double_elimination') && (
                 <div className="flex flex-wrap items-center gap-2 pl-1 text-xs text-text-muted">
                   <select

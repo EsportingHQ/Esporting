@@ -286,6 +286,7 @@ export default function KnockoutBracket({ compId, slug }: { compId: string; slug
         )
         .eq('comp_instance_id', compId)
         .not('bracket_round', 'is', null)
+        .or('bracket_side.is.null,bracket_side.neq.gsl')
         .is('deleted_at', null)
         .order('bracket_round')
         .order('bracket_slot');
