@@ -35,6 +35,7 @@ function splitText(teams: number, groups: number): string {
 const TYPE_HELP: Record<string, string> = {
   league: 'Everyone plays everyone.',
   group: 'Teams play each other inside their group. Let us draw the groups evenly, or pick them yourself.',
+  double_elimination: 'Winners bracket and losers bracket are created together. A team is out after two defeats. The winners-bracket champion meets the losers-bracket champion in the grand final. If the losers-bracket champion wins it, one more decider is played automatically.',
   knockout: 'The whole bracket is created at once. If the number of teams is not 2, 4, 8, 16..., some teams skip round 1. Winners move into the next round on their own.',
 };
 
@@ -114,6 +115,7 @@ export default function StageFixtures({
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
 
   const type = stage.stage_type;
+  const isKO = type === 'knockout' || type === 'double_elimination';
 
   async function changeStage(patch: {
     stage_type?: string;
@@ -288,6 +290,7 @@ export default function StageFixtures({
                 <option value="league">League (everyone plays everyone)</option>
                 <option value="group">Groups</option>
                 <option value="knockout">Knockout</option>
+                <option value="double_elimination">Double elimination</option>
               </select>
             </label>
             <label className="flex items-center gap-2 text-text-muted">
@@ -335,7 +338,7 @@ export default function StageFixtures({
                 />
               </label>
             )}
-            {type !== 'knockout' && (
+            {!isKO && (
               <label className="flex items-center gap-2 text-text-muted">
                 Points
                 <select
@@ -349,7 +352,7 @@ export default function StageFixtures({
                 </select>
               </label>
             )}
-            {type !== 'knockout' && (
+            {!isKO && (
               <label className="flex items-center gap-2 text-text-muted">
                 <input type="checkbox" checked={double} onChange={(e) => { setDouble(e.target.checked); setPreview(null); }} />
                 Home and away (two legs)
@@ -359,7 +362,7 @@ export default function StageFixtures({
           <p className="text-text-muted">
             {count} teams {gameStage ? 'entered in this game' : 'registered'}. {TYPE_HELP[type]}
           </p>
-          {type === 'knockout' && (
+          {isKO && (
             <div className="space-y-2 border border-border-line rounded p-3 bg-bg-void">
               <p className="font-bold text-text-primary">Who plays in the bracket?</p>
               <div className="flex flex-wrap items-center gap-1 bg-bg-surface border border-border-line rounded p-0.5 w-fit">
@@ -588,10 +591,10 @@ export default function StageFixtures({
         </div>
         </div>
       )}
-      {type === 'knockout' && fixtureCount > 0 && (stage.qualify_mode ?? 'auto') === 'manual' && (
+      {isKO && fixtureCount > 0 && (stage.qualify_mode ?? 'auto') === 'manual' && (
         <ManualBracket stageId={stage.id} teams={teams} locked={locked} />
       )}
-      {type === 'knockout' && fixtureCount > 0 && <LevelMatches stageId={stage.id} locked={locked} />}
+      {isKO && fixtureCount > 0 && <LevelMatches stageId={stage.id} locked={locked} />}
       {msg && <p className={msg.ok ? 'text-state-win' : 'text-state-loss'}>{msg.text}</p>}
     </div>
   );
@@ -686,6 +689,9 @@ type Slot = {
   team_away_id: string | null;
   next_match_id: string | null;
   next_side: string | null;
+  bracket_side: string | null;
+  loser_next_match_id: string | null;
+  loser_next_side: string | null;
 };
 
 // Manual bracket: the organiser puts a team into every open place. Places that are filled by
@@ -706,7 +712,7 @@ function ManualBracket({
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('matches')
-      .select('id, bracket_round, bracket_slot, status, team_home_id, team_away_id, next_match_id, next_side')
+      .select('id, bracket_round, bracket_slot, bracket_side, status, team_home_id, team_away_id, next_match_id, next_side, loser_next_match_id, loser_next_side')
       .eq('stage_id', stageId)
       .not('bracket_round', 'is', null)
       .is('deleted_at', null)
@@ -721,7 +727,10 @@ function ManualBracket({
   }, [load]);
 
   const fed = new Set(
-    slots.filter((m) => m.next_match_id && m.next_side).map((m) => `${m.next_match_id}:${m.next_side}`),
+    slots.flatMap((m) => [
+      ...(m.next_match_id && m.next_side ? [`${m.next_match_id}:${m.next_side}`] : []),
+      ...(m.loser_next_match_id && m.loser_next_side ? [`${m.loser_next_match_id}:${m.loser_next_side}`] : []),
+    ]),
   );
   const used = new Set(slots.flatMap((m) => [m.team_home_id, m.team_away_id]).filter(Boolean) as string[]);
 
@@ -736,7 +745,7 @@ function ManualBracket({
     load();
   }
 
-  const rows = slots.filter((m) => m.bracket_round === 1 || !fed.has(`${m.id}:home`) || !fed.has(`${m.id}:away`));
+  const rows = slots.filter((m) => (m.bracket_side ?? 'winners') === 'winners').filter((m) => m.bracket_round === 1 || !fed.has(`${m.id}:home`) || !fed.has(`${m.id}:away`));
   if (rows.length === 0) return null;
 
   return (

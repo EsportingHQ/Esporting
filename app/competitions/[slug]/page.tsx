@@ -44,7 +44,7 @@ export default function CompetitionDetailPage({
 
 	const formatLabel = competition?.format ?? 'league';
 	const format = competition?.format ?? 'league';
-	const hasKnockout = format === 'knockout' || format === 'group+knockout';
+	const hasKnockout = format === 'knockout' || format === 'double_elimination' || format === 'group+knockout';
 
 	if (isLoading) {
 		return (
@@ -208,7 +208,7 @@ export default function CompetitionDetailPage({
 								label: 'RESULTS',
 								icon: <Award className="w-3.5 h-3.5" />,
 							},
-							...(format === 'knockout'
+							...(format === 'knockout' || format === 'double_elimination'
 								? []
 								: [
 										{

@@ -15,7 +15,7 @@ export interface Competition {
   id: string;
   name: string;
   slug: string;
-  format: 'league' | 'knockout' | 'ranking' | 'group+knockout';
+  format: 'league' | 'knockout' | 'double_elimination' | 'ranking' | 'group+knockout';
   status: 'draft' | 'registration' | 'ongoing' | 'completed' | 'cancelled';
   gameTitles: string[];
   prizePool: string;
@@ -76,6 +76,8 @@ export default function CompetitionsPage({
         return 'Point Ranking (BR)';
       case 'knockout':
         return 'Single Elimination Bracket';
+      case 'double_elimination':
+        return 'Double Elimination Bracket';
       default:
         return 'Tournament';
     }

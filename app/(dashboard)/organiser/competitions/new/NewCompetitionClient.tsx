@@ -60,7 +60,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
 
   // Suggested stages for each format. They replace the list only while the organiser
   // has not renamed or added anything of their own.
-  const PRESET_NAMES = ['Group Stage', 'Knockout Playoffs', 'Knockout', 'League', 'Ranking'];
+  const PRESET_NAMES = ['Group Stage', 'Knockout Playoffs', 'Knockout', 'Double Elimination', 'League', 'Ranking'];
   function presetStages(next: string, slug?: string): StageInput[] {
     const tag = slug ? { game_slug: slug } : {};
     const k = (order: number): StageInput => ({
@@ -76,6 +76,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
       return [{ name: 'Group Stage', stage_type: 'group', stage_order: 1, best_of: 1, ...tag }, k(2)];
     }
     if (next === 'knockout') return [{ ...k(1), name: 'Knockout' }];
+    if (next === 'double_elimination') return [{ ...k(1), name: 'Double Elimination', stage_type: 'double_elimination' }];
     if (next === 'ranking') return [{ name: 'Ranking', stage_type: 'ranking', stage_order: 1, best_of: 1, ...tag }];
     return [{ name: 'League', stage_type: 'league', stage_order: 1, best_of: 1, ...tag }];
   }
@@ -161,7 +162,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
     if (!multiGame) return format;
     const fmts = selectedGames.map((g) => gameFormats[g] ?? format);
     if (fmts.every((f) => f === fmts[0])) return fmts[0];
-    return fmts.some((f) => f === 'knockout' || f === 'group+knockout') ? 'group+knockout' : fmts[0];
+    return fmts.some((f) => f === 'knockout' || f === 'double_elimination' || f === 'group+knockout') ? 'group+knockout' : fmts[0];
   }
 
   async function handleSubmit() {
@@ -444,6 +445,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
           >
             <option value="league">League (Round-Robin with Standings Table)</option>
             <option value="knockout">Knockout (Bracket Elimination)</option>
+            <option value="double_elimination">Double Elimination (Winners + Losers Bracket)</option>
             <option value="group+knockout">Group Stage + Knockout Playoffs</option>
             <option value="ranking">Ranking (BR Lobby Accumulator)</option>
           </select>
@@ -512,6 +514,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
                     >
                       <option value="league">League (Round-Robin with Standings Table)</option>
                       <option value="knockout">Knockout (Bracket Elimination)</option>
+            <option value="double_elimination">Double Elimination (Winners + Losers Bracket)</option>
                       <option value="group+knockout">Group Stage + Knockout Playoffs</option>
                       <option value="ranking">Ranking (BR Lobby Accumulator)</option>
                     </select>
@@ -562,6 +565,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
                   <option value="league">League</option>
                   <option value="group">Group</option>
                   <option value="knockout">Knockout</option>
+                  <option value="double_elimination">Double Elimination</option>
                   <option value="ranking">Ranking</option>
                 </select>
                 <div className="flex items-center gap-1.5 bg-bg-void border border-border-line px-2 rounded h-[38px] shrink-0">
@@ -585,7 +589,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
-              {stage.stage_type === 'knockout' && (
+              {(stage.stage_type === 'knockout' || stage.stage_type === 'double_elimination') && (
                 <div className="flex flex-wrap items-center gap-2 pl-1 text-xs text-text-muted">
                   <select
                     value={stage.qualify_mode ?? 'auto'}

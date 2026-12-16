@@ -40,7 +40,7 @@ export default function AddStage({
       stage_order: nextOrder,
       best_of: bestOf,
       game_title_id: game || null,
-      ...(type === 'knockout' ? { qualify_mode: qualify, qualifiers_per_group: perGroup } : {}),
+      ...((type === 'knockout' || type === 'double_elimination') ? { qualify_mode: qualify, qualifiers_per_group: perGroup } : {}),
     });
     setBusy(false);
     if (error) return setError(error.message);
@@ -68,6 +68,7 @@ export default function AddStage({
           <option value="league">League</option>
           <option value="group">Groups</option>
           <option value="knockout">Knockout</option>
+          <option value="double_elimination">Double elimination</option>
           <option value="ranking">Ranking (Battle Royale)</option>
         </select>
         <label className="flex items-center gap-2 text-text-muted">
@@ -81,7 +82,7 @@ export default function AddStage({
           ))}
         </select>
       </div>
-      {type === 'knockout' && (
+      {(type === 'knockout' || type === 'double_elimination') && (
         <div className="flex flex-wrap items-center gap-3 text-text-muted">
           <select value={qualify} onChange={(e) => setQualify(e.target.value as 'auto' | 'manual')} className={input}>
             <option value="auto">Top teams from the earlier stage move on automatically</option>

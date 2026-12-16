@@ -18,6 +18,7 @@ interface BracketMatch {
   id: string;
   bracket_round: number;
   bracket_slot: number;
+  bracket_side: string | null;
   status: string;
   scheduled_at: string | null;
   best_of: number;
@@ -154,12 +155,117 @@ function MatchBox({ m, slug, isFinal = false }: { m: BracketMatch; slug: string;
   return body;
 }
 
-export default function KnockoutBracket({ compId, slug }: { compId: string; slug: string }) {
-  const [matches, setMatches] = useState<BracketMatch[]>([]);
-  const [loading, setLoading] = useState(true);
+function Tree({
+  matches,
+  slug,
+  nameOf,
+  champion = true,
+}: {
+  matches: BracketMatch[];
+  slug: string;
+  nameOf: (round: number, total: number) => string;
+  champion?: boolean;
+}) {
   const [active, setActive] = useState(1);
   const scroller = useRef<HTMLDivElement>(null);
   const cols = useRef<Record<number, HTMLDivElement | null>>({});
+  const rounds = useMemo(() => {
+    const map = new Map<number, BracketMatch[]>();
+    for (const m of matches) map.set(m.bracket_round, [...(map.get(m.bracket_round) ?? []), m]);
+    return [...map.entries()].sort((a, b) => a[0] - b[0]);
+  }, [matches]);
+
+  const total = rounds.length;
+  const firstSize = rounds[0]?.[1].length ?? 0;
+
+  // Round 1 may have fewer matches than a full round (byes), so every column is laid out
+  // against the size of a full bracket to keep the connecting lines level.
+  const slots = Math.max(1, 2 ** Math.max(total - 1, 0), firstSize);
+
+  function jump(round: number) {
+    setActive(round);
+    const col = cols.current[round];
+    const box = scroller.current;
+    if (col && box) box.scrollTo({ left: col.offsetLeft - 8, behavior: 'smooth' });
+  }
+
+  if (total === 0) return null;
+
+  const rowH = 96; // height given to each slot of the first column
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2 overflow-x-auto scrollbar-none">
+        {rounds.map(([r]) => (
+          <button
+            key={r}
+            type="button"
+            onClick={() => jump(r)}
+            className={`shrink-0 px-4 h-9 rounded-full font-display font-bold text-xs tracking-wide transition-colors border ${
+              active === r
+                ? 'bg-text-primary text-bg-void border-text-primary'
+                : 'bg-text-primary/[0.04] text-text-primary border-text-primary/[0.1] hover:bg-text-primary/[0.08]'
+            }`}
+          >
+            {nameOf(r, total)}
+          </button>
+        ))}
+      </div>
+
+      <div ref={scroller} className="overflow-x-auto pb-4 scroll-smooth">
+        <div className="flex min-w-max gap-0">
+          {rounds.map(([r, list], ci) => {
+            const perSlot = 2 ** ci; // how many first-column slots each match spans
+            const isLast = ci === total - 1;
+            // place by bracket_slot so empty round-1 byes leave a gap
+            const bySlot = new Map(list.map((m) => [m.bracket_slot, m]));
+            const count = Math.max(slots / perSlot, 1);
+            return (
+              <div
+                key={r}
+                ref={(el) => {
+                  cols.current[r] = el;
+                }}
+                className="flex flex-col shrink-0 px-5"
+              >
+                <div className="text-[10px] font-display font-bold tracking-wider text-text-muted mb-2 h-4">
+                  {nameOf(r, total).toUpperCase()}
+                </div>
+                {Array.from({ length: count }, (_, i) => {
+                  const m = bySlot.get(i + 1);
+                  return (
+                    <div
+                      key={i}
+                      className="relative flex items-center"
+                      style={{ height: rowH * perSlot }}
+                    >
+                      {m ? <MatchBox m={m} slug={slug} isFinal={champion && isLast} /> : null}
+                      {m && !isLast && (
+                        <>
+                          <span className="absolute -right-5 top-1/2 w-5 border-t border-text-primary/20" />
+                          <span
+                            className={`absolute -right-5 w-px bg-text-primary/20 ${
+                              i % 2 === 0 ? 'top-1/2 h-1/2' : 'bottom-1/2 h-1/2'
+                            }`}
+                          />
+                        </>
+                      )}
+                      {m && ci > 0 && <span className="absolute -left-5 top-1/2 w-5 border-t border-text-primary/20" />}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function KnockoutBracket({ compId, slug }: { compId: string; slug: string }) {
+  const [matches, setMatches] = useState<BracketMatch[]>([]);
+  const [loading, setLoading] = useState(true);
   const visible = usePageVisible();
 
   useEffect(() => {
@@ -172,7 +278,7 @@ export default function KnockoutBracket({ compId, slug }: { compId: string; slug
       const { data } = await supabase
         .from('matches')
         .select(
-          `id, bracket_round, bracket_slot, status, scheduled_at, best_of, home_maps_won, away_maps_won, winner_team_id,
+          `id, bracket_round, bracket_slot, bracket_side, status, scheduled_at, best_of, home_maps_won, away_maps_won, winner_team_id,
            home:teams!matches_team_home_id_fkey(id, name, short_code, logo_url),
            away:teams!matches_team_away_id_fkey(id, name, short_code, logo_url),
            game_titles(game_types(slug)),
@@ -195,6 +301,7 @@ export default function KnockoutBracket({ compId, slug }: { compId: string; slug
             id: r.id as string,
             bracket_round: r.bracket_round as number,
             bracket_slot: r.bracket_slot as number,
+            bracket_side: (r.bracket_side as string | null) ?? null,
             status: r.status as string,
             scheduled_at: r.scheduled_at as string | null,
             best_of: r.best_of as number,
@@ -223,28 +330,8 @@ export default function KnockoutBracket({ compId, slug }: { compId: string; slug
     };
   }, [compId, visible]);
 
-  const rounds = useMemo(() => {
-    const map = new Map<number, BracketMatch[]>();
-    for (const m of matches) map.set(m.bracket_round, [...(map.get(m.bracket_round) ?? []), m]);
-    return [...map.entries()].sort((a, b) => a[0] - b[0]);
-  }, [matches]);
-
-  const total = rounds.length;
-  const firstSize = rounds[0]?.[1].length ?? 0;
-
-  // Round 1 may have fewer matches than a full round (byes), so every column is laid out
-  // against the size of a full bracket to keep the connecting lines level.
-  const slots = Math.max(1, 2 ** Math.max(total - 1, 0), firstSize);
-
-  function jump(round: number) {
-    setActive(round);
-    const col = cols.current[round];
-    const box = scroller.current;
-    if (col && box) box.scrollTo({ left: col.offsetLeft - 8, behavior: 'smooth' });
-  }
-
   if (loading) return <p className="text-sm text-text-muted">Loading bracket...</p>;
-  if (total === 0) {
+  if (matches.length === 0) {
     return (
       <div className="py-12 text-center text-text-muted border border-dashed border-border-line rounded">
         <p className="font-display font-semibold uppercase text-xs tracking-wider">
@@ -254,74 +341,63 @@ export default function KnockoutBracket({ compId, slug }: { compId: string; slug
     );
   }
 
-  const rowH = 96; // height given to each slot of the first column
+  const double = matches.some((m) => m.bracket_side === 'losers');
+  if (!double) return <Tree matches={matches} slug={slug} nameOf={roundName} />;
+
+  const winners = matches.filter((m) => m.bracket_side === 'winners');
+  const losers = matches.filter((m) => m.bracket_side === 'losers');
+  const grand = matches.filter((m) => m.bracket_side === 'grand').sort((a, b) => a.bracket_round - b.bracket_round);
+  const loserRounds = [...new Set(losers.map((m) => m.bracket_round))].sort((a, b) => a - b);
+  const lastGrand = grand[grand.length - 1];
 
   return (
-    <div className="space-y-4">
-      <div className="flex gap-2 overflow-x-auto scrollbar-none">
-        {rounds.map(([r]) => (
-          <button
-            key={r}
-            type="button"
-            onClick={() => jump(r)}
-            className={`shrink-0 px-4 h-9 rounded-full font-display font-bold text-xs tracking-wide transition-colors border ${
-              active === r
-                ? 'bg-text-primary text-bg-void border-text-primary'
-                : 'bg-text-primary/[0.04] text-text-primary border-text-primary/[0.1] hover:bg-text-primary/[0.08]'
-            }`}
-          >
-            {roundName(r, total)}
-          </button>
-        ))}
-      </div>
-
-      <div ref={scroller} className="overflow-x-auto pb-4 scroll-smooth">
-        <div className="flex min-w-max gap-0">
-          {rounds.map(([r, list], ci) => {
-            const perSlot = 2 ** ci; // how many first-column slots each match spans
-            const isLast = ci === total - 1;
-            // place by bracket_slot so empty round-1 byes leave a gap
-            const bySlot = new Map(list.map((m) => [m.bracket_slot, m]));
-            const count = Math.max(slots / perSlot, 1);
-            return (
-              <div
-                key={r}
-                ref={(el) => {
-                  cols.current[r] = el;
-                }}
-                className="flex flex-col shrink-0 px-5"
-              >
-                <div className="text-[10px] font-display font-bold tracking-wider text-text-muted mb-2 h-4">
-                  {roundName(r, total).toUpperCase()}
+    <div className="space-y-8">
+      <section className="space-y-3">
+        <h3 className="font-display font-bold text-sm tracking-wider text-text-primary">WINNERS BRACKET</h3>
+        <Tree
+          matches={winners}
+          slug={slug}
+          champion={false}
+          nameOf={(r, t) => (r === t ? 'Winners final' : `Winners ${roundName(r, t).toLowerCase()}`)}
+        />
+      </section>
+      <section className="space-y-3">
+        <h3 className="font-display font-bold text-sm tracking-wider text-text-primary">LOSERS BRACKET</h3>
+        <p className="text-xs text-text-muted">Lose here and you are out.</p>
+        <div className="overflow-x-auto pb-4">
+          <div className="flex min-w-max gap-8">
+            {loserRounds.map((r, i) => (
+              <div key={r} className="flex flex-col gap-3 shrink-0">
+                <div className="text-[10px] font-display font-bold tracking-wider text-text-muted h-4">
+                  {i === loserRounds.length - 1 ? 'LOSERS FINAL' : `LOSERS ROUND ${i + 1}`}
                 </div>
-                {Array.from({ length: count }, (_, i) => {
-                  const m = bySlot.get(i + 1);
-                  return (
-                    <div
-                      key={i}
-                      className="relative flex items-center"
-                      style={{ height: rowH * perSlot }}
-                    >
-                      {m ? <MatchBox m={m} slug={slug} isFinal={isLast} /> : null}
-                      {m && !isLast && (
-                        <>
-                          <span className="absolute -right-5 top-1/2 w-5 border-t border-text-primary/20" />
-                          <span
-                            className={`absolute -right-5 w-px bg-text-primary/20 ${
-                              i % 2 === 0 ? 'top-1/2 h-1/2' : 'bottom-1/2 h-1/2'
-                            }`}
-                          />
-                        </>
-                      )}
-                      {m && ci > 0 && <span className="absolute -left-5 top-1/2 w-5 border-t border-text-primary/20" />}
-                    </div>
-                  );
-                })}
+                {losers
+                  .filter((m) => m.bracket_round === r)
+                  .sort((a, b) => a.bracket_slot - b.bracket_slot)
+                  .map((m) => (
+                    <MatchBox key={m.id} m={m} slug={slug} />
+                  ))}
               </div>
-            );
-          })}
+            ))}
+          </div>
         </div>
-      </div>
+      </section>
+      <section className="space-y-3">
+        <h3 className="font-display font-bold text-sm tracking-wider text-text-primary">GRAND FINAL</h3>
+        <p className="text-xs text-text-muted">
+          Winners-bracket champion against losers-bracket champion. If the losers-bracket champion wins, one more decider is played.
+        </p>
+        <div className="flex flex-wrap gap-6">
+          {grand.map((m) => (
+            <div key={m.id} className="space-y-1">
+              <div className="text-[10px] font-display font-bold tracking-wider text-text-muted">
+                {m.bracket_round === 1 ? 'GRAND FINAL' : 'DECIDER'}
+              </div>
+              <MatchBox m={m} slug={slug} isFinal={m === lastGrand} />
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
