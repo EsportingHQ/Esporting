@@ -4,6 +4,8 @@ import { useMemo, useRef, useState } from 'react';
 import JSZip from 'jszip';
 import { createClient } from '@/lib/supabase/client';
 import { matchKey, parseTeamList, sanitiseSvg } from '@/lib/team-import';
+import { parseRosterSheet, resolveGame } from '@/lib/roster-csv';
+import { countryCode } from '@/lib/countries';
 import { Modal, modalButton, modalDanger } from '@/components/ui/Modal';
 
 type TeamRef = { id: string; name: string };
@@ -97,6 +99,12 @@ export default function BulkImportPanel({
   const zipInput = useRef<HTMLInputElement>(null);
 
   const parsed = useMemo(() => parseTeamList(text), [text]);
+  // A sheet with Country, Game and Player columns holds several games at once
+  const sheet = useMemo(() => parseRosterSheet(text), [text]);
+  const [gameMap, setGameMap] = useState<Record<string, string>>({});
+  const targetFor = (csvName: string) => gameMap[csvName] ?? resolveGame(csvName, games)?.id ?? '';
+  const sheetPlan = (sheet?.games ?? []).map((g) => ({ g, target: targetFor(g.csvName) }));
+  const sheetTeams = sheetPlan.filter((x) => x.target).reduce((n, x) => n + x.g.teams.length, 0);
   const playerCount = parsed.reduce((n, t) => n + t.players.length, 0);
   const game = games.find((g) => g.id === gameId);
   const guide = (game && GAME_GUIDE[game.slug]) || DEFAULT_GUIDE;
@@ -131,6 +139,50 @@ export default function BulkImportPanel({
     e.target.value = '';
     if (!file) return;
     setText(await file.text());
+  }
+
+  async function runSheetImport() {
+    setError(null);
+    setResult(null);
+    setBusy('import');
+    const lines: string[] = [];
+    try {
+      for (const { g, target } of sheetPlan) {
+        if (!target) continue;
+        const payload = g.teams.map((t) => ({
+          name: t.country,
+          tag: countryCode(t.country) ?? undefined,
+          players: t.players,
+          coach: t.coach,
+          captain: t.captain,
+        }));
+        let teamsDone = 0;
+        let newPlayers = 0;
+        for (let i = 0; i < payload.length; i += 100) {
+          const { data, error } = await supabase.rpc('bulk_import_teams', {
+            p_comp: compId,
+            p_teams: payload.slice(i, i + 100),
+            p_game: target,
+            p_national: true,
+          });
+          if (error) throw new Error(`${games.find((x) => x.id === target)?.name ?? g.csvName}: ${error.message}`);
+          const r = data as { teams: unknown[]; new_players: number };
+          teamsDone += r.teams.length;
+          newPlayers += r.new_players;
+        }
+        lines.push(`${games.find((x) => x.id === target)?.name ?? g.csvName}: ${teamsDone} teams, ${newPlayers} new players`);
+      }
+      setResult(`Imported. ${lines.join(' · ')}`);
+      setText('');
+      setGameMap({});
+    } catch (err) {
+      setError(
+        `${err instanceof Error ? err.message : 'Import failed'}${lines.length ? ` (already imported: ${lines.join(' · ')})` : ''}`,
+      );
+    } finally {
+      setBusy(null);
+      await onChanged();
+    }
   }
 
   async function runImport() {
@@ -326,14 +378,63 @@ export default function BulkImportPanel({
             Upload CSV / TXT
           </button>
           <input ref={csvInput} type="file" accept=".csv,.txt,text/csv,text/plain" onChange={readCsv} className="hidden" />
-          {parsed.length > 0 && (
+          {!sheet && parsed.length > 0 && (
             <span className="text-xs text-text-muted">
               Found {parsed.length} teams and {playerCount} players
             </span>
           )}
         </div>
 
-        {parsed.length > 0 && (
+        {sheet && (
+          <div className="space-y-3 border border-border-line rounded p-3 bg-bg-void">
+            <p className="text-xs text-text-primary font-bold">
+              Roster sheet found: {sheet.games.reduce((n, g) => n + g.teams.length, 0)} team entries across {sheet.games.length} games.
+            </p>
+            <p className="text-[11px] text-text-muted">
+              Each row is read as a country in one game. Games come from the Game column only, so a player tag is never taken for a game.
+              Pick where each game goes; a game set to Skip is not imported. Coaches and captains are saved too.
+            </p>
+            <div className="divide-y divide-border-line">
+              {sheetPlan.map(({ g, target }) => (
+                <div key={g.csvName} className="py-2 flex flex-wrap items-center gap-3 text-xs">
+                  <span className="font-display font-bold text-text-primary w-64 max-w-full">{g.csvName}</span>
+                  <span className="text-text-muted w-40">
+                    {g.teams.length} teams, {g.teams.reduce((n, t) => n + t.players.length, 0)} players
+                  </span>
+                  <select
+                    value={target}
+                    onChange={(e) => setGameMap((m) => ({ ...m, [g.csvName]: e.target.value }))}
+                    className="bg-bg-surface border border-border-line rounded px-2 py-1 text-xs text-text-primary"
+                  >
+                    <option value="">Skip (not in this competition)</option>
+                    {games.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+            {sheet.warnings.length > 0 && (
+              <ul className="text-[11px] text-amber-600 dark:text-amber-400 list-disc pl-4 space-y-0.5 max-h-32 overflow-auto">
+                {sheet.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            )}
+            <button
+              type="button"
+              disabled={busy !== null || sheetTeams === 0}
+              onClick={runSheetImport}
+              className="bg-accent-readout text-bg-void font-display font-black text-xs uppercase tracking-wider px-4 py-2 rounded disabled:opacity-50"
+            >
+              {busy === 'import' ? 'Importing...' : `Import ${sheetTeams} team entries`}
+            </button>
+          </div>
+        )}
+
+        {!sheet && parsed.length > 0 && (
           <div className="max-h-56 overflow-auto border border-border-line rounded divide-y divide-border-line">
             {parsed.map((t, i) => (
               <div key={i} className="px-3 py-2 text-xs flex gap-3">
@@ -349,6 +450,7 @@ export default function BulkImportPanel({
 
         <button
           type="button"
+          hidden={!!sheet}
           disabled={busy !== null || parsed.length === 0}
           onClick={runImport}
           className="bg-accent-readout text-bg-void font-display font-black text-xs uppercase tracking-wider px-4 py-2 rounded disabled:opacity-50"
