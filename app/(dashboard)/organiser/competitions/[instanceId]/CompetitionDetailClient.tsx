@@ -526,6 +526,10 @@ export default function CompetitionDetailClient({
 							teams={localRegistrations
 								.filter((r) => r.teams)
 								.map((r) => ({ id: r.teams!.id, name: r.teams!.name }))}
+							games={gameTitles
+								.map((g) => g.game_titles)
+								.filter((g): g is NonNullable<typeof g> => !!g)
+								.map((g) => ({ id: g.id, name: g.name, slug: g.slug }))}
 							onChanged={refreshRegistrations}
 						/>
 					)}
