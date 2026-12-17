@@ -52,8 +52,12 @@ export default function HomeClient() {
 	const [moreOpen, setMoreOpen] = useState(false);
 	const moreDropdownRef = useRef<HTMLDivElement>(null);
 
-	const primaryGames = GAME_PROFILES.slice(0, 8); // ALL + the 7 launch titles
-	const moreGames = GAME_PROFILES.slice(8); // empty until more titles are added
+	// The pills shown first are the games African teams play; everything else is in the MORE dropdown.
+	const PRIMARY_IDS = ['all', 'mlbb', 'mlbbw', 'efb', 'efbm'];
+	const primaryGames = PRIMARY_IDS.map((id) => GAME_PROFILES.find((g) => g.id === id)).filter(
+		(g): g is (typeof GAME_PROFILES)[number] => !!g,
+	);
+	const moreGames = GAME_PROFILES.filter((g) => !PRIMARY_IDS.includes(g.id));
 
 	// Active effective game filter (searchParam takes precedence if set, otherwise tab filter)
 	const activeGame = gameParam !== 'all' ? gameParam : gameFilter;
@@ -162,7 +166,8 @@ export default function HomeClient() {
 						{/* Game filter row */}
 						<div className="flex items-center justify-between gap-4 glass-strong border border-text-primary/[0.08] p-3 rounded-2xl shadow-lg backdrop-blur-xl">
 							{/* Game pills: ALL + launch titles, with a MORE dropdown for any extras */}
-							<div className="w-full md:w-auto flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none text-xs font-display font-semibold">
+							<div className="flex w-full md:w-auto min-w-0 items-center gap-2">
+							<div className="min-w-0 flex-1 md:flex-none flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none text-xs font-display font-semibold">
 								{primaryGames.map((game) => {
 									const isSelected = activeGame === game.id || activeGame === game.slug;
 
@@ -188,8 +193,9 @@ export default function HomeClient() {
 										</button>
 									);
 								})}
+							</div>
 
-								{/* MORE Dropdown (only when there are extra titles) */}
+								{/* MORE dropdown sits outside the scrolling pills, so it is always in reach and never clipped */}
 								{moreGames.length > 0 && (
 								<div ref={moreDropdownRef} className="relative shrink-0">
 									<button
