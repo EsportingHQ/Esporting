@@ -75,10 +75,7 @@ export default function AdminCompetitionsClient({
 			return;
 		}
 		// Soft delete: the competition and its matches disappear from every page but stay in the database.
-		const { error: delError } = await supabase
-			.from('comp_instances')
-			.update({ deleted_at: new Date().toISOString(), status: 'cancelled' })
-			.eq('id', c.id);
+		const { error: delError } = await supabase.rpc('admin_delete_competition', { p_comp: c.id });
 		if (delError) {
 			setError(delError.message);
 			return;
