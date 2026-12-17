@@ -2,7 +2,8 @@
 
 import LeagueStandings from '@/components/competitions/LeagueStandings';
 import KnockoutBracket from '@/components/competitions/KnockoutBracket';
-import { useState, use } from 'react';
+import { Suspense, useState, use } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { PublicNav } from '@/components/layout/public-nav';
 import { MatchCard, MatchCardProps } from '@/components/broadcast/match-card';
@@ -18,7 +19,7 @@ import {
 
 type CompetitionTab = 'overview' | 'schedule' | 'results' | 'standings' | 'bracket' | 'stats';
 
-export default function CompetitionDetailPage({
+function CompetitionDetail({
 	params: paramsPromise,
 }: {
 	params: Promise<{ slug: string }>;
@@ -28,6 +29,8 @@ export default function CompetitionDetailPage({
 	const slug = params.slug;
 
 	const [activeTab, setActiveTab] = useState<CompetitionTab>('overview');
+	const router = useRouter();
+	const searchParams = useSearchParams();
 
 	const {
 		competition,
@@ -37,6 +40,10 @@ export default function CompetitionDetailPage({
 		standings: leagueStandings,
 		brStandings,
 		isBRFormat,
+		games,
+		stages,
+		matchGameId,
+		participantGames,
 		isLoading,
 		error,
 		notFound,
@@ -44,7 +51,35 @@ export default function CompetitionDetailPage({
 
 	const formatLabel = competition?.format ?? 'league';
 	const format = competition?.format ?? 'league';
-	const hasKnockout = format === 'knockout' || format === 'double_elimination' || format === 'group+knockout';
+	const formatHasKnockout = format === 'knockout' || format === 'double_elimination' || format === 'group+knockout';
+
+	// A competition with several games shows one game at a time, so each game's matches, tables
+	// and bracket are not mixed together. The choice lives in the address (?game=...) so it can be shared.
+	const multiGame = games.length > 1;
+	const gameParam = searchParams.get('game');
+	const selectedGame = !multiGame || gameParam === 'all' ? null : (games.find((g) => g.slug === gameParam) ?? games[0]);
+	function chooseGame(slugOrAll: string) {
+		const params = new URLSearchParams(searchParams.toString());
+		params.set('game', slugOrAll);
+		router.replace(`?${params.toString()}`, { scroll: false });
+	}
+	const forGame = selectedGame ? stages.filter((st) => !st.gameId || st.gameId === selectedGame.id) : stages;
+	const hasKnockout = forGame.length ? forGame.some((st) => st.type === 'knockout' || st.type === 'double_elimination') : formatHasKnockout;
+	const hasTable = forGame.length
+		? forGame.some((st) => ['group', 'gsl', 'league'].includes(st.type))
+		: !(format === 'knockout' || format === 'double_elimination');
+	const showStandings = isBRFormat || hasTable;
+	// Switching to a game that has no table or bracket falls back to the overview
+	const tab: CompetitionTab =
+		(activeTab === 'standings' && !showStandings) || (activeTab === 'bracket' && !hasKnockout) ? 'overview' : activeTab;
+	const inGame = (matchId: string) => !selectedGame || matchGameId[matchId] === selectedGame.id;
+	const shownSchedule = scheduleMatches.filter((m) => inGame(m.id));
+	const shownResults = resultsMatches.filter((m) => inGame(m.id));
+	const shownStandings = selectedGame ? leagueStandings.filter((r) => r.gameId === selectedGame.id) : leagueStandings;
+	const shownTeams =
+		selectedGame && Object.keys(participantGames).length > 0
+			? participants.filter((t) => participantGames[t.id]?.includes(selectedGame.id))
+			: participants;
 
 	if (isLoading) {
 		return (
@@ -189,6 +224,31 @@ export default function CompetitionDetailPage({
 					</div>
 				</div>
 
+				{/* Game filter: only for competitions with more than one game */}
+				{multiGame && (
+					<div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Game">
+						{[{ slug: 'all', shortName: 'ALL GAMES', id: 'all' }, ...games].map((g) => {
+							const on = g.slug === 'all' ? !selectedGame : selectedGame?.id === g.id;
+							return (
+								<button
+									key={g.id}
+									type="button"
+									role="tab"
+									aria-selected={on}
+									onClick={() => chooseGame(g.slug)}
+									className={`shrink-0 min-h-[36px] px-3.5 rounded-xl border text-xs font-display font-semibold transition-all ${
+										on
+											? 'bg-accent-primary/20 text-accent-primary border-accent-primary/40 font-bold'
+											: 'bg-text-primary/[0.02] border-text-primary/[0.06] text-text-muted hover:text-text-primary hover:bg-text-primary/[0.05]'
+									}`}
+								>
+									{g.shortName}
+								</button>
+							);
+						})}
+					</div>
+				)}
+
 				{/* Tab switcher */}
 				<div className="flex border-b border-border-line gap-2 font-display font-bold tracking-wider text-xs overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 					{(
@@ -208,7 +268,7 @@ export default function CompetitionDetailPage({
 								label: 'RESULTS',
 								icon: <Award className="w-3.5 h-3.5" />,
 							},
-							...(format === 'knockout' || format === 'double_elimination'
+							...(!showStandings
 								? []
 								: [
 										{
@@ -236,18 +296,18 @@ export default function CompetitionDetailPage({
 							label: string;
 							icon: React.ReactNode;
 						}[]
-					).map((tab) => (
+					).map((entry) => (
 						<button
-							key={tab.id}
-							onClick={() => setActiveTab(tab.id)}
+							key={entry.id}
+							onClick={() => setActiveTab(entry.id)}
 							className={`px-4 py-2.5 border-b-2 flex items-center gap-1.5 transition-all shrink-0 ${
-								activeTab === tab.id
+								tab === entry.id
 									? 'border-accent-readout text-accent-readout'
 									: 'border-transparent text-text-muted hover:text-text-primary'
 							}`}
 						>
-							{tab.icon}
-							<span>{tab.label}</span>
+							{entry.icon}
+							<span>{entry.label}</span>
 						</button>
 					))}
 				</div>
@@ -255,7 +315,7 @@ export default function CompetitionDetailPage({
 				{/* Tab Contents */}
 				<div className="py-2">
 					{/* Tab 1: Overview */}
-					{activeTab === 'overview' && (
+					{tab === 'overview' && (
 						<div className="grid grid-cols-1 md:grid-cols-3 gap-6">
 							<div className="md:col-span-2 bg-bg-surface border border-border-line rounded p-6 space-y-4">
 								<h3 className="font-display font-bold text-lg uppercase tracking-wider text-accent-readout">
@@ -301,7 +361,7 @@ export default function CompetitionDetailPage({
 									</h4>
 								</div>
 								<div className="grid grid-cols-2 gap-2 text-xs font-body">
-									{participants.map((team) => (
+									{shownTeams.map((team) => (
 										<div
 											key={team.id}
 											className="bg-bg-void border border-border-line px-3 py-1.5 rounded flex items-center justify-between"
@@ -331,13 +391,13 @@ export default function CompetitionDetailPage({
 					)}
 
 					{/* Tab 2: Schedule */}
-					{activeTab === 'schedule' && (
+					{tab === 'schedule' && (
 						<div className="space-y-4">
 							<h3 className="font-display font-bold text-sm uppercase tracking-wider text-text-muted">
 								UPCOMING FIXTURES
 							</h3>
 							<div className="grid grid-cols-1 gap-4">
-								{scheduleMatches.map((match) => (
+								{shownSchedule.map((match) => (
 									<MatchCard
 										key={match.id}
 										{...match}
@@ -349,13 +409,13 @@ export default function CompetitionDetailPage({
 					)}
 
 					{/* Tab 3: Results */}
-					{activeTab === 'results' && (
+					{tab === 'results' && (
 						<div className="space-y-4">
 							<h3 className="font-display font-bold text-sm uppercase tracking-wider text-text-muted">
 								PAST MATCH RESULTS
 							</h3>
 							<div className="grid grid-cols-1 gap-4">
-								{resultsMatches.map((match) => (
+								{shownResults.map((match) => (
 									<MatchCard
 										key={match.id}
 										{...match}
@@ -366,15 +426,15 @@ export default function CompetitionDetailPage({
 						</div>
 					)}
 
-					{activeTab === 'stats' && <CompetitionStats compId={competition.id} />}
+					{tab === 'stats' && <CompetitionStats compId={competition.id} gameId={selectedGame?.id} />}
 
 					{/* Bracket */}
-					{activeTab === 'bracket' && hasKnockout && (
-						<KnockoutBracket compId={competition.id} slug={slug} />
+					{tab === 'bracket' && hasKnockout && (
+						<KnockoutBracket compId={competition.id} slug={slug} gameId={selectedGame?.id} />
 					)}
 
 					{/* Tab 4: Standings */}
-					{activeTab === 'standings' && (
+					{tab === 'standings' && (
 						<div className="bg-bg-surface border border-border-line rounded overflow-hidden">
 							{isBRFormat ? (
 								/* Battle Royale Points Standings Table */
@@ -436,12 +496,21 @@ export default function CompetitionDetailPage({
 									</tbody>
 								</table>
 							) : (
-								<LeagueStandings rows={leagueStandings} />
+								<LeagueStandings rows={shownStandings} />
 							)}
 						</div>
 					)}
 				</div>
 			</main>
 		</div>
+	);
+}
+
+export default function CompetitionDetailPage(props: { params: Promise<{ slug: string }> }) {
+	// useSearchParams (the game filter) needs a Suspense boundary
+	return (
+		<Suspense fallback={null}>
+			<CompetitionDetail {...props} />
+		</Suspense>
 	);
 }

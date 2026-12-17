@@ -37,7 +37,7 @@ type GameStats = { id: string; name: string; kind: 'football' | 'br' | 'multipla
 const MAP_MVP_POINTS = 1;
 const MATCH_MVP_POINTS = 2;
 
-export default function CompetitionStats({ compId }: { compId: string }) {
+export default function CompetitionStats({ compId, gameId }: { compId: string; gameId?: string | null }) {
   const [games, setGames] = useState<GameStats[] | null>(null);
 
   useEffect(() => {
@@ -53,6 +53,7 @@ export default function CompetitionStats({ compId }: { compId: string }) {
            away_team:teams!matches_team_away_id_fkey(id, name, slug)`,
         )
         .eq('comp_instance_id', compId)
+        .match(gameId ? { game_title_id: gameId } : {})
         .is('deleted_at', null)
         .in('status', ['completed', 'walkover', 'live']);
       const matches = (mRows ?? []) as unknown as RawMatch[];
@@ -169,7 +170,7 @@ export default function CompetitionStats({ compId }: { compId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [compId]);
+  }, [compId, gameId]);
 
   if (games === null) return <p className="text-sm text-text-muted">Loading stats...</p>;
   if (games.length === 0) return <p className="text-sm text-text-muted">Stats appear once matches are played.</p>;

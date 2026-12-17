@@ -39,6 +39,7 @@ export interface StandingRow {
     scoreAgainst: number;
     metric: 'goals' | 'maps';
     gameName: string;
+    gameId: string | null;
     groupName: string | null;
     teamSlug?: string | null;
 }
@@ -52,6 +53,18 @@ export interface BRStandingRow {
     placementPts: number;
     killPts: number;
     totalPts: number;
+}
+
+export interface CompetitionGame {
+    id: string;
+    slug: string;
+    name: string;
+    shortName: string;
+}
+
+export interface CompetitionStage {
+    gameId: string | null;
+    type: string;
 }
 
 export interface ParticipantTeam {
@@ -74,6 +87,7 @@ interface RawTeamRef {
 
 interface RawMatchRow {
     id: string;
+    game_title_id: string | null;
     status: string;
     scheduled_at: string | null;
     match_format: string;
@@ -128,7 +142,7 @@ function mapRowToCard(row: RawMatchRow, competitionSlug: string): MatchCardProps
 }
 
 const MATCH_QUERY = `
-    id, status, scheduled_at, match_format, home_maps_won, away_maps_won, best_of,
+    id, game_title_id, status, scheduled_at, match_format, home_maps_won, away_maps_won, best_of,
     home_team:teams!matches_team_home_id_fkey(id, name, short_code),
     away_team:teams!matches_team_away_id_fkey(id, name, short_code),
     game_titles(name, slug, game_types(slug)),
@@ -143,6 +157,10 @@ export function useCompetitionDetail(slug: string) {
     const [standings, setStandings] = useState<StandingRow[]>([]);
     const [brStandings, setBrStandings] = useState<BRStandingRow[]>([]);
     const [isBRFormat, setIsBRFormat] = useState(false);
+    const [games, setGames] = useState<CompetitionGame[]>([]);
+    const [stages, setStages] = useState<CompetitionStage[]>([]);
+    const [matchGameId, setMatchGameId] = useState<Record<string, string>>({});
+    const [participantGames, setParticipantGames] = useState<Record<string, string[]>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<Error | null>(null);
     const [notFound, setNotFound] = useState(false);
@@ -212,6 +230,27 @@ export function useCompetitionDetail(slug: string) {
         const isBR = instance.format === 'ranking';
         setIsBRFormat(isBR);
 
+        // The games of this competition, with the stages and squads that belong to each
+        const [{ data: gameRows }, { data: stageAll }, { data: assignRows }] = await Promise.all([
+            supabase.from('comp_game_titles').select('game_titles(id, slug, name)').eq('comp_instance_id', instance.id),
+            supabase.from('comp_stages').select('game_title_id, stage_type').eq('comp_instance_id', instance.id),
+            supabase.from('player_game_assignments').select('team_id, game_title_id').eq('comp_instance_id', instance.id).limit(5000),
+        ]);
+        setGames(
+            ((gameRows ?? []) as unknown as { game_titles: { id: string; slug: string; name: string } | { id: string; slug: string; name: string }[] | null }[])
+                .map((r) => one(r.game_titles))
+                .filter((g): g is { id: string; slug: string; name: string } => !!g)
+                .map((g) => ({ id: g.id, slug: g.slug, name: g.name, shortName: shortGameName(g.name) }))
+                .sort((a, b) => a.shortName.localeCompare(b.shortName)),
+        );
+        setStages(((stageAll ?? []) as { game_title_id: string | null; stage_type: string }[]).map((x) => ({ gameId: x.game_title_id, type: x.stage_type })));
+        const byTeam: Record<string, string[]> = {};
+        for (const a of (assignRows ?? []) as { team_id: string; game_title_id: string }[]) {
+            const list = byTeam[a.team_id] ?? (byTeam[a.team_id] = []);
+            if (!list.includes(a.game_title_id)) list.push(a.game_title_id);
+        }
+        setParticipantGames(byTeam);
+
         // Registered teams
         const { data: regs } = await supabase
             .from('comp_registrations')
@@ -240,6 +279,7 @@ export function useCompetitionDetail(slug: string) {
 
         setScheduleMatches(upcoming.map((r) => mapRowToCard(r, slug)));
         setResultsMatches(completed.map((r) => mapRowToCard(r, slug)));
+        setMatchGameId(Object.fromEntries(rows.filter((r) => r.game_title_id).map((r) => [r.id, r.game_title_id as string])));
 
         if (isBR) {
             // BR standings — aggregate br_match_results across all this competition's matches
@@ -303,7 +343,7 @@ export function useCompetitionDetail(slug: string) {
             const { data: realStandings } = stageIds.length
                 ? await supabase
                     .from('standings')
-                    .select('rank, played, wins, draws, losses, score_diff, score_for, score_against, points, meta, teams(id, name, short_code, slug), game_titles(name), comp_groups(name)')
+                    .select('rank, played, wins, draws, losses, score_diff, score_for, score_against, points, meta, teams(id, name, short_code, slug), game_titles(id, name), comp_groups(name)')
                     .in('stage_id', stageIds)
                     .order('game_title_id', { ascending: true })
                     .order('rank', { ascending: true })
@@ -320,7 +360,7 @@ export function useCompetitionDetail(slug: string) {
                 score_against: number;
                 points: number;
                 meta: { metric?: string } | null;
-                game_titles: { name: string } | { name: string }[] | null;
+                game_titles: { id: string; name: string } | { id: string; name: string }[] | null;
                 comp_groups: { name: string } | { name: string }[] | null;
                 teams: { id: string; name: string; short_code: string | null; slug: string | null } | { id: string; name: string; short_code: string | null; slug: string | null }[] | null;
             }[]).map((row, i) => {
@@ -341,6 +381,7 @@ export function useCompetitionDetail(slug: string) {
                     scoreAgainst: Number(row.score_against ?? 0),
                     metric: row.meta?.metric === 'goals' ? 'goals' : 'maps',
                     gameName: one(row.game_titles)?.name ?? '',
+                    gameId: one(row.game_titles)?.id ?? null,
                     groupName: one(row.comp_groups)?.name ?? null,
                 };
             });
@@ -368,6 +409,10 @@ export function useCompetitionDetail(slug: string) {
         standings,
         brStandings,
         isBRFormat,
+        games,
+        stages,
+        matchGameId,
+        participantGames,
         isLoading,
         error,
         notFound,

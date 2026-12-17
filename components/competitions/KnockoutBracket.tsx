@@ -263,7 +263,7 @@ function Tree({
   );
 }
 
-export default function KnockoutBracket({ compId, slug }: { compId: string; slug: string }) {
+export default function KnockoutBracket({ compId, slug, gameId }: { compId: string; slug: string; gameId?: string | null }) {
   const [matches, setMatches] = useState<BracketMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const visible = usePageVisible();
@@ -285,6 +285,7 @@ export default function KnockoutBracket({ compId, slug }: { compId: string; slug
            match_scores(home_current_score, away_current_score)`,
         )
         .eq('comp_instance_id', compId)
+        .match(gameId ? { game_title_id: gameId } : {})
         .not('bracket_round', 'is', null)
         .or('bracket_side.is.null,bracket_side.neq.gsl')
         .is('deleted_at', null)
@@ -329,7 +330,7 @@ export default function KnockoutBracket({ compId, slug }: { compId: string; slug
       alive = false;
       supabase.removeChannel(channel);
     };
-  }, [compId, visible]);
+  }, [compId, visible, gameId]);
 
   if (loading) return <p className="text-sm text-text-muted">Loading bracket...</p>;
   if (matches.length === 0) {
