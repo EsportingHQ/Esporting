@@ -52,15 +52,18 @@ export default function HomeClient() {
 	const [moreOpen, setMoreOpen] = useState(false);
 	const moreDropdownRef = useRef<HTMLDivElement>(null);
 
-	// The pills shown first are the games African teams play; everything else is in the MORE dropdown.
+	// The games African teams play come first, then the rest.
 	const PRIMARY_IDS = ['all', 'mlbb', 'mlbbw', 'efb', 'efbm'];
 	// Both lists are alphabetical; ALL always comes first.
 	const byName = (x: (typeof GAME_PROFILES)[number], y: (typeof GAME_PROFILES)[number]) =>
 		x.id === 'all' ? -1 : y.id === 'all' ? 1 : x.shortName.localeCompare(y.shortName);
-	const primaryGames = PRIMARY_IDS.map((id) => GAME_PROFILES.find((g) => g.id === id))
+	const launchGames = PRIMARY_IDS.map((id) => GAME_PROFILES.find((g) => g.id === id))
 		.filter((g): g is (typeof GAME_PROFILES)[number] => !!g)
 		.sort(byName);
-	const moreGames = GAME_PROFILES.filter((g) => !PRIMARY_IDS.includes(g.id)).sort(byName);
+	const otherGames = GAME_PROFILES.filter((g) => !PRIMARY_IDS.includes(g.id)).sort(byName);
+	// Every game is listed as a pill (launch titles first); there is no MORE dropdown.
+	const primaryGames = [...launchGames, ...otherGames];
+	const moreGames: typeof otherGames = [];
 
 	// Active effective game filter (searchParam takes precedence if set, otherwise tab filter)
 	const activeGame = gameParam !== 'all' ? gameParam : gameFilter;
