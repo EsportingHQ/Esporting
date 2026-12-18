@@ -8,6 +8,7 @@ import { RollDigit } from './roll-digit';
 export interface TickerMatch {
   id: string;
   gameCode: string;
+  compName?: string;
   homeTeam: string;
   awayTeam: string;
   homeScore: number;
@@ -21,8 +22,31 @@ interface BroadcastTickerProps {
   matches: TickerMatch[];
 }
 
+interface TickerGroup {
+  key: string;
+  label: string;
+  matches: TickerMatch[];
+}
+
+/** One strip per competition + game title, so a fan only reads the game they follow. */
+function groupMatches(matches: TickerMatch[]): TickerGroup[] {
+  const map = new Map<string, TickerGroup>();
+  for (const m of matches) {
+    const comp = m.compName ?? '';
+    const key = `${comp}|${m.gameCode}`;
+    let g = map.get(key);
+    if (!g) {
+      g = { key, label: [comp, m.gameCode].filter(Boolean).join(' · '), matches: [] };
+      map.set(key, g);
+    }
+    g.matches.push(m);
+  }
+  return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
+}
+
 export function BroadcastTicker({ matches }: BroadcastTickerProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const groups = groupMatches(matches);
 
   return (
     <>
@@ -52,16 +76,18 @@ export function BroadcastTicker({ matches }: BroadcastTickerProps) {
               <span className="text-text-muted text-xs">COLLAPSE ✕</span>
             </button>
 
-            {matches.map((match) => (
+            {groups.map((group) => (
+              <div key={group.key} className="divide-y divide-text-primary/[0.06]">
+                <div className="px-4 py-1.5 font-display font-bold text-accent-glow tracking-wider text-[10px] uppercase bg-accent-primary/10">
+                  {group.label}
+                </div>
+            {group.matches.map((match) => (
               <Link
                 key={match.id}
                 href={match.href ?? '#'}
                 className="flex items-center justify-between gap-2 px-4 py-3 min-h-[44px] hover:bg-text-primary/[0.04] transition-colors"
               >
                 <div className="flex flex-col gap-1">
-                  <span className="font-display font-bold text-accent-glow tracking-wider text-[10px]">
-                    {match.gameCode}
-                  </span>
                   <div className="flex items-center gap-2 font-data text-xs">
                     <span title={match.homeTeam} className="text-text-primary uppercase tracking-tight max-w-[80px] truncate font-medium">
                       {match.homeTeam.substring(0, 3).toUpperCase()}
@@ -91,6 +117,8 @@ export function BroadcastTicker({ matches }: BroadcastTickerProps) {
                 )}
               </Link>
             ))}
+              </div>
+            ))}
 
             {matches.length === 0 && (
               <div className="flex items-center justify-center px-4 py-4 text-text-muted text-xs tracking-wide">
@@ -101,25 +129,20 @@ export function BroadcastTicker({ matches }: BroadcastTickerProps) {
         )}
       </div>
 
-      {/* Desktop Horizontal Ticker (hidden on small screens) */}
-      <div className="hidden md:block w-full glass-strong border-b border-text-primary/[0.08] text-xs font-body select-none">
-        <div className="flex overflow-x-auto scrollbar-none items-center h-11 divide-x divide-text-primary/[0.06]">
-          {/* Ticker title */}
-          <div className="flex items-center gap-2 px-5 font-display font-bold text-accent-glow tracking-wider shrink-0 select-none bg-accent-primary/10 h-full border-r border-text-primary/[0.08]">
-            <TallyLight size="sm" />
-            <span className="text-[11px]">LIVE TICKER</span>
-          </div>
-
-          {/* Matches list */}
-          {matches.map((match) => (
+      {/* Desktop tickers: one strip per competition + game title */}
+      <div className="hidden md:block w-full glass-strong border-b border-text-primary/[0.08] text-xs font-body select-none divide-y divide-text-primary/[0.06]">
+        {groups.map((group, gi) => (
+          <div key={group.key} className="flex overflow-x-auto scrollbar-none items-center h-11 divide-x divide-text-primary/[0.06]">
+            <div className="flex items-center gap-2 px-5 font-display font-bold text-accent-glow tracking-wider shrink-0 select-none bg-accent-primary/10 h-full border-r border-text-primary/[0.08]">
+              {gi === 0 && <TallyLight size="sm" />}
+              <span className="text-[11px] uppercase">{group.label}</span>
+            </div>
+          {group.matches.map((match) => (
             <Link
               key={match.id}
               href={match.href ?? '#'}
               className="flex items-center gap-4 px-5 h-full shrink-0 hover:bg-text-primary/[0.04] transition-colors cursor-pointer"
             >
-              <span className="font-display font-bold text-accent-glow tracking-wider text-[10px] px-1.5 py-0.5 rounded bg-accent-primary/15 border border-accent-primary/25">
-                {match.gameCode}
-              </span>
 
               {/* Scoreboard layout */}
               <div className="flex items-center gap-2 font-data">
@@ -153,12 +176,19 @@ export function BroadcastTicker({ matches }: BroadcastTickerProps) {
             </Link>
           ))}
 
-          {matches.length === 0 && (
+          </div>
+        ))}
+        {matches.length === 0 && (
+          <div className="flex overflow-x-auto scrollbar-none items-center h-11">
+            <div className="flex items-center gap-2 px-5 font-display font-bold text-accent-glow tracking-wider shrink-0 bg-accent-primary/10 h-full border-r border-text-primary/[0.08]">
+              <TallyLight size="sm" />
+              <span className="text-[11px]">LIVE TICKER</span>
+            </div>
             <div className="flex items-center px-6 text-text-muted text-xs tracking-wide h-full">
               No active live matches in rotation
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </>
   );

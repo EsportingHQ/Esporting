@@ -349,9 +349,10 @@ export function useLiveFeed(day: Date) {
 
     const liveCompIds = [...new Set(liveRows.map((r) => r.comp_instance_id))];
     const { data: liveComps } = liveCompIds.length
-      ? await supabase.from('comp_instances').select('id, slug').in('id', liveCompIds)
-      : { data: [] as { id: string; slug: string }[] };
+      ? await supabase.from('comp_instances').select('id, slug, name').in('id', liveCompIds)
+      : { data: [] as { id: string; slug: string; name: string }[] };
     const slugById = new Map((liveComps ?? []).map((c) => [c.id, c.slug]));
+    const compNameById = new Map((liveComps ?? []).map((c) => [c.id, c.name]));
 
     const ticker: TickerMatch[] = liveRows.map((row) => {
       const home = one(row.home_team);
@@ -362,6 +363,7 @@ export function useLiveFeed(day: Date) {
       return {
         id: row.id,
         gameCode: gameTitle?.name ? shortGameName(gameTitle.name) : '',
+        compName: compNameById.get(row.comp_instance_id) ?? '',
         homeTeam: home?.short_code ?? home?.name ?? 'TBD',
         awayTeam: away?.short_code ?? away?.name ?? 'TBD',
         homeScore: row.best_of > 1 ? (row.home_maps_won ?? 0) : (scoreRow?.home_current_score ?? 0),
