@@ -1,6 +1,6 @@
 -- Football group/league tables: in "per game" mode every game of a series is its own match
 -- (win 3, draw 1, loss 0), so a best-of-2 is worth at most 6 points and counts as 2 played.
--- A forfeited series counts as every game won by the other team.
+-- A forfeited series is not a match played; the other team still gets the win points for every game.
 -- This is the full current recompute_stage_standings (per game, per series and GSL aware).
 CREATE OR REPLACE FUNCTION public.recompute_stage_standings(p_stage uuid, p_game uuid)
  RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
@@ -53,12 +53,13 @@ BEGIN
     SELECT id, group_id, team_away_id, team_home_id, done, status, winner_team_id, aws, hs FROM gres
   ), game_agg AS (
     SELECT group_id, team,
-           count(*) FILTER (WHERE done) AS played,
-           count(*) FILTER (WHERE done AND winner_team_id = team) AS wins,
+           count(*) FILTER (WHERE done AND status <> 'walkover') AS played,
+           count(*) FILTER (WHERE done AND status <> 'walkover' AND winner_team_id = team) AS wins,
            count(*) FILTER (WHERE done AND winner_team_id IS NULL AND status <> 'walkover') AS draws,
-           count(*) FILTER (WHERE done AND winner_team_id IS NOT NULL AND winner_team_id <> team) AS losses,
+           count(*) FILTER (WHERE done AND status <> 'walkover' AND winner_team_id IS NOT NULL AND winner_team_id <> team) AS losses,
            coalesce(sum(sf) FILTER (WHERE done), 0) AS sf,
-           coalesce(sum(sa) FILTER (WHERE done), 0) AS sa
+           coalesce(sum(sa) FILTER (WHERE done), 0) AS sa,
+           count(*) FILTER (WHERE done AND status = 'walkover' AND winner_team_id = team) AS fw
       FROM gsides GROUP BY group_id, team
   ), series AS (
     SELECT group_id, team, opp,
@@ -80,7 +81,8 @@ BEGIN
            count(*) FILTER (WHERE finished AND r = 0) AS draws,
            count(*) FILTER (WHERE finished AND r = -1) AS losses,
            coalesce(sum(sf) FILTER (WHERE finished), 0) AS sf,
-           coalesce(sum(sa) FILTER (WHERE finished), 0) AS sa
+           coalesce(sum(sa) FILTER (WHERE finished), 0) AS sa,
+           0::bigint AS fw
       FROM series_res GROUP BY group_id, team
   ), agg AS (
     SELECT * FROM game_agg WHERE v_mode IS DISTINCT FROM 'per_series'
@@ -88,9 +90,9 @@ BEGIN
     SELECT * FROM series_agg WHERE v_mode = 'per_series'
   )
   SELECT p_stage, a.group_id, p_game, a.team, a.played, a.wins, a.draws, a.losses,
-         a.wins * 3 + a.draws, a.sf, a.sa,
+         (a.wins + a.fw) * 3 + a.draws, a.sf, a.sa,
          row_number() OVER (PARTITION BY a.group_id
-                            ORDER BY _gsl_pos(p_stage, a.group_id, a.team), a.wins * 3 + a.draws DESC, a.sf - a.sa DESC, a.sf DESC, a.wins DESC, t.name),
+                            ORDER BY _gsl_pos(p_stage, a.group_id, a.team), (a.wins + a.fw) * 3 + a.draws DESC, a.sf - a.sa DESC, a.sf DESC, a.wins DESC, t.name),
          jsonb_build_object('metric', CASE WHEN (SELECT is_football FROM football) THEN 'goals' ELSE 'maps' END, 'points_mode', coalesce(v_mode,'per_game'))
     FROM agg a JOIN teams t ON t.id = a.team;
 END;
