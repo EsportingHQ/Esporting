@@ -8,6 +8,7 @@ import { useTeamDetail } from '@/hooks/useTeamDetail';
 import ScopeFilter from '@/components/profile/ScopeFilter';
 import { inScope, recordOf, sortNewestFirst, type MatchScope } from '@/lib/profile-form';
 import { useState } from 'react';
+import { shortGameName } from '@/lib/games';
 import { flagEmoji } from '@/lib/countries';
 
 export function TeamDetailClient({ slug }: { slug: string }) {
@@ -21,7 +22,20 @@ export function TeamDetailClient({ slug }: { slug: string }) {
 		error,
 	} = useTeamDetail(slug);
 	const [scope, setScope] = useState<MatchScope>('all');
-	const form = sortNewestFirst(inScope(allForm, scope));
+	// Record and form are kept per game title: pick from the games this team has played.
+	const playedGames: { id: string; name: string; count: number }[] = [];
+	for (const e of allForm) {
+		if (!e.gameId) continue;
+		const g = playedGames.find((x) => x.id === e.gameId);
+		if (g) g.count += 1;
+		else playedGames.push({ id: e.gameId, name: shortGameName(e.gameName), count: 1 });
+	}
+	playedGames.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+	const [pickedGame, setPickedGame] = useState<string | null>(null);
+	const activeGameId =
+		playedGames.find((g) => g.id === pickedGame)?.id ?? playedGames[0]?.id ?? null;
+	const gameForm = activeGameId ? allForm.filter((e) => e.gameId === activeGameId) : allForm;
+	const form = sortNewestFirst(inScope(gameForm, scope));
 	const record = recordOf(form);
 
 	// One team, one squad per game: group the players under each game they are entered for.
@@ -166,6 +180,26 @@ export function TeamDetailClient({ slug }: { slug: string }) {
 								<ScopeFilter value={scope} onChange={setScope} />
 							</div>
 						</div>
+						{playedGames.length > 1 && (
+							<div className="flex flex-wrap gap-2" role="tablist" aria-label="Game title">
+								{playedGames.map((g) => (
+									<button
+										key={g.id}
+										type="button"
+										role="tab"
+										aria-selected={g.id === activeGameId}
+										onClick={() => setPickedGame(g.id)}
+										className={`px-3 py-1 rounded-sm border text-[10px] font-display font-bold uppercase tracking-wider transition-colors ${
+											g.id === activeGameId
+												? 'bg-accent-readout/10 border-accent-readout text-accent-readout'
+												: 'bg-bg-surface border-border-line text-text-muted hover:text-text-primary'
+										}`}
+									>
+										{g.name}
+									</button>
+								))}
+							</div>
+						)}
 						<div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
 							{[
 								['PLAYED', record.played],

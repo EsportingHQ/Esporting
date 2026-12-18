@@ -101,7 +101,7 @@ export default async function OrganiserCompetitionDetailPage({
 		.from('matches')
 		.select(
 			`
-      id, status, scheduled_at, match_format, stage_id, notes,
+      id, status, scheduled_at, match_format, stage_id, notes, game_title_id,
       contrib_id, backup_contrib_id, assignment_mode, needs_cover, contrib_confirmed_at,
       game_titles(name),
       home_team:teams!matches_team_home_id_fkey(name),

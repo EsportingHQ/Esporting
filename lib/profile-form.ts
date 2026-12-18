@@ -12,6 +12,7 @@ export interface FormEntry {
   opponentSlug: string | null;
   scoreFor: number;
   scoreAgainst: number;
+  gameId: string | null;
   gameName: string;
   competitionName: string;
   competitionSlug: string | null;
@@ -98,6 +99,7 @@ export function toFormEntry(m: RawFormMatch, teamId: string): FormEntry | null {
     opponentSlug: opp?.slug ?? null,
     scoreFor: isHome ? homeScore : awayScore,
     scoreAgainst: isHome ? awayScore : homeScore,
+    gameId: m.game_title_id,
     gameName: one(m.game_titles)?.name ?? 'Match',
     competitionName: one(m.comp_instances)?.name ?? '',
     competitionSlug: one(m.comp_instances)?.slug ?? null,

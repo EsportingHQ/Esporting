@@ -72,6 +72,7 @@ type Match = {
 	needs_cover?: boolean | null;
 	contrib_confirmed_at?: string | null;
 	stage_id?: string | null;
+	game_title_id?: string | null;
 	notes?: string | null;
 };
 type Instance = {
@@ -136,6 +137,40 @@ export default function CompetitionDetailClient({
 	const [activeTab, setActiveTab] = useState<
 		'teams' | 'matches' | 'stages' | 'schedule'
 	>('teams');
+	// Game filter for Groups & Fixtures and Matches (only shown with 2+ games)
+	const gameOptions = gameTitles
+		.map((g) => g.game_titles)
+		.filter((g): g is NonNullable<typeof g> => !!g)
+		.sort((a, b) => a.name.localeCompare(b.name));
+	const [gameFilter, setGameFilter] = useState<string>('all');
+	const activeGame = gameOptions.some((g) => g.id === gameFilter) ? gameFilter : 'all';
+	const shownStages = stages.filter(
+		(st) => activeGame === 'all' || !st.game_title_id || st.game_title_id === activeGame,
+	);
+	const shownMatches = matches.filter(
+		(m) => activeGame === 'all' || !m.game_title_id || m.game_title_id === activeGame,
+	);
+	const gameFilterBar =
+		gameOptions.length > 1 ? (
+			<div className="flex flex-wrap gap-2 pb-3" role="tablist" aria-label="Game title">
+				{[{ id: 'all', name: 'All games' }, ...gameOptions].map((g) => (
+					<button
+						key={g.id}
+						type="button"
+						role="tab"
+						aria-selected={activeGame === g.id}
+						onClick={() => setGameFilter(g.id)}
+						className={`px-3 py-1 rounded-sm border text-[10px] font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+							activeGame === g.id
+								? 'bg-accent-readout/10 border-accent-readout text-accent-readout'
+								: 'bg-bg-surface border-border-line text-text-muted hover:text-text-primary'
+						}`}
+					>
+						{g.name}
+					</button>
+				))}
+			</div>
+		) : null;
 	const [showAddTeam, setShowAddTeam] = useState(false);
 	const [showBulk, setShowBulk] = useState(false);
 	const [teamMode, setTeamMode] = useState<'new' | 'existing'>('new');
@@ -479,8 +514,8 @@ export default function CompetitionDetailClient({
 							{TAB_LABELS[tab]}
 							{tab === 'teams' &&
 								` (${localRegistrations.length})`}
-							{tab === 'matches' && ` (${matches.length})`}
-							{tab === 'stages' && ` (${stages.length})`}
+							{tab === 'matches' && ` (${shownMatches.length})`}
+							{tab === 'stages' && ` (${shownStages.length})`}
 						</button>
 					),
 				)}
@@ -731,12 +766,13 @@ export default function CompetitionDetailClient({
 			{/* Matches tab */}
 			{activeTab === 'matches' && (
 				<div className="space-y-2">
-					{matches.length === 0 && (
+					{gameFilterBar}
+					{shownMatches.length === 0 && (
 						<p className="text-xs text-text-muted italic">
 							No matches scheduled yet.
 						</p>
 					)}
-					{matches.map((m) => (
+					{shownMatches.map((m) => (
 						<div
 							key={m.id}
 							className="bg-bg-surface border border-border-line rounded p-4 space-y-2 text-xs"
@@ -799,7 +835,8 @@ export default function CompetitionDetailClient({
 			{/* Stages tab */}
 			{activeTab === 'stages' && (
 				<div className="space-y-3">
-					{stages.map((st) => (
+					{gameFilterBar}
+					{shownStages.map((st) => (
 						<StageFixtures
 							key={st.id}
 							compId={instance.id}
