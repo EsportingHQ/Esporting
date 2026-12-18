@@ -11,6 +11,8 @@ export interface TickerMatch {
   compName?: string;
   homeTeam: string;
   awayTeam: string;
+  homeLogo?: string | null;
+  awayLogo?: string | null;
   homeScore: number;
   awayScore: number;
   status: 'live' | 'delayed' | 'scheduled';
@@ -22,31 +24,40 @@ interface BroadcastTickerProps {
   matches: TickerMatch[];
 }
 
-interface TickerGroup {
-  key: string;
-  label: string;
-  matches: TickerMatch[];
+function TeamBadge({ name, logo }: { name: string; logo?: string | null }) {
+  return logo ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={logo} alt="" className="w-6 h-6 rounded-full object-contain bg-text-primary/[0.06] shrink-0" loading="lazy" />
+  ) : (
+    <span className="w-6 h-6 rounded-full bg-text-primary/[0.08] text-[10px] font-bold text-text-muted flex items-center justify-center shrink-0">
+      {name.charAt(0).toUpperCase()}
+    </span>
+  );
 }
 
-/** One strip per competition + game title, so a fan only reads the game they follow. */
-function groupMatches(matches: TickerMatch[]): TickerGroup[] {
-  const map = new Map<string, TickerGroup>();
-  for (const m of matches) {
-    const comp = m.compName ?? '';
-    const key = `${comp}|${m.gameCode}`;
-    let g = map.get(key);
-    if (!g) {
-      g = { key, label: [comp, m.gameCode].filter(Boolean).join(' · '), matches: [] };
-      map.set(key, g);
-    }
-    g.matches.push(m);
+function StatusPill({ match }: { match: TickerMatch }) {
+  if (match.status === 'live') {
+    return (
+      <span className="text-[10px] text-accent-live font-display font-bold tracking-wider flex items-center gap-1.5 shrink-0 px-2 py-0.5 rounded-full bg-accent-live/15 border border-accent-live/30">
+        <TallyLight size="sm" className="relative -top-[1px]" />
+        <span>LIVE</span>
+      </span>
+    );
   }
-  return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
+  if (match.status === 'delayed') {
+    return (
+      <span className="text-[10px] text-amber-400 font-display tracking-wider shrink-0 px-2 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/20">
+        DELAYED
+      </span>
+    );
+  }
+  return <span className="text-[10px] text-text-muted font-display tracking-wider shrink-0">{match.timeLabel || 'UPCOMING'}</span>;
 }
 
 export function BroadcastTicker({ matches }: BroadcastTickerProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const groups = groupMatches(matches);
+  // Longer lists scroll slower per item so it stays readable
+  const duration = Math.max(30, matches.length * 18);
 
   return (
     <>
@@ -76,48 +87,30 @@ export function BroadcastTicker({ matches }: BroadcastTickerProps) {
               <span className="text-text-muted text-xs">COLLAPSE ✕</span>
             </button>
 
-            {groups.map((group) => (
-              <div key={group.key} className="divide-y divide-text-primary/[0.06]">
-                <div className="px-4 py-1.5 font-display font-bold text-accent-glow tracking-wider text-[10px] uppercase bg-accent-primary/10">
-                  {group.label}
-                </div>
-            {group.matches.map((match) => (
+            {matches.map((match) => (
               <Link
                 key={match.id}
                 href={match.href ?? '#'}
                 className="flex items-center justify-between gap-2 px-4 py-3 min-h-[44px] hover:bg-text-primary/[0.04] transition-colors"
               >
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2 font-data text-xs">
-                    <span title={match.homeTeam} className="text-text-primary uppercase tracking-tight max-w-[80px] truncate font-medium">
-                      {match.homeTeam.substring(0, 3).toUpperCase()}
-                    </span>
+                <div className="flex flex-col gap-1.5 min-w-0">
+                  <div className="flex items-center gap-2 font-data text-xs min-w-0">
+                    <TeamBadge name={match.homeTeam} logo={match.homeLogo} />
+                    <span className="text-text-primary font-medium truncate max-w-[100px]">{match.homeTeam}</span>
                     <span className="font-bold text-accent-live px-1 bg-text-primary/[0.04] rounded">{match.homeScore}</span>
                     <span className="text-text-muted text-[10px]">-</span>
                     <span className="font-bold text-accent-live px-1 bg-text-primary/[0.04] rounded">{match.awayScore}</span>
-                    <span title={match.awayTeam} className="text-text-primary uppercase tracking-tight max-w-[80px] truncate font-medium">
-                      {match.awayTeam.substring(0, 3).toUpperCase()}
-                    </span>
+                    <TeamBadge name={match.awayTeam} logo={match.awayLogo} />
+                    <span className="text-text-primary font-medium truncate max-w-[100px]">{match.awayTeam}</span>
                   </div>
+                  {(match.compName || match.gameCode) && (
+                    <span className="text-[10px] text-text-muted uppercase tracking-wider truncate">
+                      {[match.compName, match.gameCode].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
                 </div>
-
-                {match.status === 'live' ? (
-                  <span className="text-[10px] text-accent-live font-display font-bold tracking-wider flex items-center gap-1.5 shrink-0 px-2 py-0.5 rounded-full bg-accent-live/15 border border-accent-live/30">
-                    <TallyLight size="sm" className="relative -top-[1px]" />
-                    <span>LIVE</span>
-                  </span>
-                ) : match.status === 'delayed' ? (
-                  <span className="text-[10px] text-amber-400 font-display tracking-wider shrink-0 px-2 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/20">
-                    DELAYED
-                  </span>
-                ) : (
-                  <span className="text-[10px] text-text-muted font-display tracking-wider shrink-0">
-                    {match.timeLabel || 'UPCOMING'}
-                  </span>
-                )}
+                <StatusPill match={match} />
               </Link>
-            ))}
-              </div>
             ))}
 
             {matches.length === 0 && (
@@ -129,63 +122,45 @@ export function BroadcastTicker({ matches }: BroadcastTickerProps) {
         )}
       </div>
 
-      {/* Desktop tickers: one strip per competition + game title */}
-      <div className="hidden md:block w-full glass-strong border-b border-text-primary/[0.08] text-xs font-body select-none divide-y divide-text-primary/[0.06]">
-        {groups.map((group, gi) => (
-          <div key={group.key} className="flex overflow-x-auto scrollbar-none items-center h-11 divide-x divide-text-primary/[0.06]">
-            <div className="flex items-center gap-2 px-5 font-display font-bold text-accent-glow tracking-wider shrink-0 select-none bg-accent-primary/10 h-full border-r border-text-primary/[0.08]">
-              {gi === 0 && <TallyLight size="sm" />}
-              <span className="text-[11px] uppercase">{group.label}</span>
-            </div>
-          {group.matches.map((match) => (
-            <Link
-              key={match.id}
-              href={match.href ?? '#'}
-              className="flex items-center gap-4 px-5 h-full shrink-0 hover:bg-text-primary/[0.04] transition-colors cursor-pointer"
-            >
+      {/* Desktop: one continuously scrolling ticker, pauses on hover */}
+      <div className="hidden md:flex w-full glass-strong border-b border-text-primary/[0.08] text-xs font-body select-none items-center h-11 overflow-hidden">
+        <div className="flex items-center gap-2 px-5 font-display font-bold text-accent-glow tracking-wider shrink-0 bg-accent-primary/10 h-full border-r border-text-primary/[0.08] z-10">
+          <TallyLight size="sm" />
+          <span className="text-[11px]">LIVE TICKER</span>
+        </div>
 
-              {/* Scoreboard layout */}
-              <div className="flex items-center gap-2 font-data">
-                <span title={match.homeTeam} className="text-text-primary uppercase tracking-tight max-w-[120px] truncate font-medium text-xs">
-                  {match.homeTeam}
-                </span>
-                <div className="flex items-center bg-text-primary/[0.04] px-2.5 py-1 rounded-lg border border-text-primary/[0.08] font-bold text-text-primary shadow-inner">
-                  <RollDigit value={match.homeScore} className="text-accent-live" />
-                  <span className="mx-1.5 text-text-muted text-xs font-normal">:</span>
-                  <RollDigit value={match.awayScore} className="text-accent-live" />
-                </div>
-                <span title={match.awayTeam} className="text-text-primary uppercase tracking-tight max-w-[120px] truncate font-medium text-xs">
-                  {match.awayTeam}
-                </span>
-              </div>
-
-              {match.status === 'live' ? (
-                <span className="text-[10px] text-accent-live font-display font-bold tracking-wider flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent-live/15 border border-accent-live/30">
-                  <TallyLight size="sm" className="relative -top-[1px]" />
-                  <span>LIVE</span>
-                </span>
-              ) : match.status === 'delayed' ? (
-                <span className="text-[10px] text-amber-400 font-display tracking-wider px-2 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/20">
-                  DELAYED
-                </span>
-              ) : (
-                <span className="text-[10px] text-text-muted font-display tracking-wider">
-                  {match.timeLabel || 'UPCOMING'}
-                </span>
-              )}
-            </Link>
-          ))}
-
+        {matches.length === 0 ? (
+          <div className="flex items-center px-6 text-text-muted text-xs tracking-wide h-full">
+            No active live matches in rotation
           </div>
-        ))}
-        {matches.length === 0 && (
-          <div className="flex overflow-x-auto scrollbar-none items-center h-11">
-            <div className="flex items-center gap-2 px-5 font-display font-bold text-accent-glow tracking-wider shrink-0 bg-accent-primary/10 h-full border-r border-text-primary/[0.08]">
-              <TallyLight size="sm" />
-              <span className="text-[11px]">LIVE TICKER</span>
-            </div>
-            <div className="flex items-center px-6 text-text-muted text-xs tracking-wide h-full">
-              No active live matches in rotation
+        ) : (
+          <div className="ticker-marquee flex-1 overflow-hidden h-full">
+            <div className="ticker-track flex h-full w-max" style={{ animationDuration: `${duration}s` }}>
+              {[0, 1, 2, 3].map((copy) => (
+                <div key={copy} className="flex h-full shrink-0 divide-x divide-text-primary/[0.06]" aria-hidden={copy > 0}>
+                  {matches.map((match) => (
+                    <Link
+                      key={`${copy}-${match.id}`}
+                      href={match.href ?? '#'}
+                      tabIndex={copy > 0 ? -1 : undefined}
+                      className="flex items-center gap-4 px-6 h-full shrink-0 hover:bg-text-primary/[0.04] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 font-data">
+                        <TeamBadge name={match.homeTeam} logo={match.homeLogo} />
+                        <span className="text-text-primary font-medium text-xs whitespace-nowrap">{match.homeTeam}</span>
+                        <div className="flex items-center bg-text-primary/[0.04] px-2.5 py-1 rounded-lg border border-text-primary/[0.08] font-bold text-text-primary shadow-inner">
+                          <RollDigit value={match.homeScore} className="text-accent-live" />
+                          <span className="mx-1.5 text-text-muted text-xs font-normal">:</span>
+                          <RollDigit value={match.awayScore} className="text-accent-live" />
+                        </div>
+                        <span className="text-text-primary font-medium text-xs whitespace-nowrap">{match.awayTeam}</span>
+                        <TeamBadge name={match.awayTeam} logo={match.awayLogo} />
+                      </div>
+                      <StatusPill match={match} />
+                    </Link>
+                  ))}
+                </div>
+              ))}
             </div>
           </div>
         )}

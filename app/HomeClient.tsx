@@ -125,6 +125,26 @@ export default function HomeClient() {
 		return b.liveCount - a.liveCount;
 	});
 
+	// A competition with several games gets one section per game (WEC 26 BANTEN · EFOOTBALL, · MLBB ...)
+	const sections = sortedGroups.flatMap((group) => {
+		const games = [...new Set(group.matches.map((m) => m.gameTitle))].filter(Boolean);
+		if (group.gameTitle || games.length < 2) {
+			return [{ key: group.id, group, gameTitle: group.gameTitle, matches: group.matches, liveCount: group.liveCount }];
+		}
+		return games
+			.sort((a, b) => a.localeCompare(b))
+			.map((game) => {
+				const matches = group.matches.filter((m) => m.gameTitle === game);
+				return {
+					key: `${group.id}:${game}`,
+					group,
+					gameTitle: game,
+					matches,
+					liveCount: matches.filter((m) => m.status === 'live').length,
+				};
+			});
+	});
+
 	return (
 		<div className="flex-1 flex flex-col bg-bg-void text-text-primary min-h-screen relative overflow-x-hidden">
 			{/* Ambient background glow */}
@@ -263,24 +283,24 @@ export default function HomeClient() {
 						</div>
 					) : sortedGroups.length > 0 ? (
 						<div className="space-y-6">
-							{sortedGroups.map((group) => (
+							{sections.map((section) => (
 								<LeagueSection
-									key={group.id}
-									competitionId={group.id}
-									competitionName={group.name}
-									competitionSlug={group.slug}
-									gameTitle={group.gameTitle}
-									logoUrl={group.logoUrl}
-									liveCount={group.liveCount}
-									totalCount={group.matches.length}
+									key={section.key}
+									competitionId={section.group.id}
+									competitionName={section.group.name}
+									competitionSlug={section.group.slug}
+									gameTitle={section.gameTitle}
+									logoUrl={section.group.logoUrl}
+									liveCount={section.liveCount}
+									totalCount={section.matches.length}
 								>
-									{group.matches.map((match) => (
+									{section.matches.map((match) => (
 										<MatchCard
 											key={match.id}
 											{...match}
 											teamLinks={false}
-											showGame={!group.gameTitle}
-											href={`/competitions/${group.slug}/matches/${match.id}`}
+											showGame={!section.gameTitle}
+											href={`/competitions/${section.group.slug}/matches/${match.id}`}
 										/>
 									))}
 								</LeagueSection>

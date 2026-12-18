@@ -818,3 +818,15 @@
     opacity: 0.1;
   }
 }
+
+/* Live ticker: one continuous marquee, pauses on hover */
+@keyframes ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ticker-track { animation: ticker-scroll 40s linear infinite; }
+.ticker-marquee:hover .ticker-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+  .ticker-marquee { overflow-x: auto; }
+}
