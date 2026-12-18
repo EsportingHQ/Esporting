@@ -1,6 +1,6 @@
 -- Football group/league tables: in "per game" mode every game of a series is its own match
 -- (win 3, draw 1, loss 0), so a best-of-2 is worth at most 6 points and counts as 2 played.
--- A forfeited series is not a match played; the other team still gets the win points for every game.
+-- A forfeited series is not a match played and gives no points to either side; a team with nothing played ranks last.
 -- This is the full current recompute_stage_standings (per game, per series and GSL aware).
 CREATE OR REPLACE FUNCTION public.recompute_stage_standings(p_stage uuid, p_game uuid)
  RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
@@ -90,9 +90,9 @@ BEGIN
     SELECT * FROM series_agg WHERE v_mode = 'per_series'
   )
   SELECT p_stage, a.group_id, p_game, a.team, a.played, a.wins, a.draws, a.losses,
-         (a.wins + a.fw) * 3 + a.draws, a.sf, a.sa,
+         a.wins * 3 + a.draws, a.sf, a.sa,
          row_number() OVER (PARTITION BY a.group_id
-                            ORDER BY _gsl_pos(p_stage, a.group_id, a.team), (a.wins + a.fw) * 3 + a.draws DESC, a.sf - a.sa DESC, a.sf DESC, a.wins DESC, t.name),
+                            ORDER BY _gsl_pos(p_stage, a.group_id, a.team), (a.played = 0), a.wins * 3 + a.draws DESC, a.sf - a.sa DESC, a.sf DESC, a.wins DESC, t.name),
          jsonb_build_object('metric', CASE WHEN (SELECT is_football FROM football) THEN 'goals' ELSE 'maps' END, 'points_mode', coalesce(v_mode,'per_game'))
     FROM agg a JOIN teams t ON t.id = a.team;
 END;
