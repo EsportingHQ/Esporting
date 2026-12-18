@@ -150,6 +150,21 @@ export default function CompetitionDetailClient({
 	const shownMatches = matches.filter(
 		(m) => activeGame === 'all' || !m.game_title_id || m.game_title_id === activeGame,
 	);
+	// Matches tab: Upcoming (default) / Completed / All, soonest first, a page at a time
+	const [matchStatus, setMatchStatus] = useState<'upcoming' | 'completed' | 'all'>('upcoming');
+	const [matchLimit, setMatchLimit] = useState(30);
+	const isDone = (st: string) => st === 'completed' || st === 'walkover';
+	const upcomingCount = shownMatches.filter((m) => !isDone(m.status) && m.status !== 'cancelled').length;
+	const completedCount = shownMatches.filter((m) => isDone(m.status)).length;
+	const listMatches = shownMatches
+		.filter((m) =>
+			matchStatus === 'all' ? true : matchStatus === 'completed' ? isDone(m.status) : !isDone(m.status) && m.status !== 'cancelled',
+		)
+		.sort((a, b) => {
+			const ta = a.scheduled_at ? new Date(a.scheduled_at).getTime() : Number.MAX_SAFE_INTEGER;
+			const tb = b.scheduled_at ? new Date(b.scheduled_at).getTime() : Number.MAX_SAFE_INTEGER;
+			return matchStatus === 'completed' ? tb - ta : ta - tb;
+		});
 	const gameFilterBar =
 		gameOptions.length > 1 ? (
 			<div className="flex flex-wrap gap-2 pb-3" role="tablist" aria-label="Game title">
@@ -767,12 +782,37 @@ export default function CompetitionDetailClient({
 			{activeTab === 'matches' && (
 				<div className="space-y-2">
 					{gameFilterBar}
-					{shownMatches.length === 0 && (
+					<div className="flex flex-wrap gap-2 pb-3" role="tablist" aria-label="Match status">
+						{([
+							['upcoming', `Upcoming (${upcomingCount})`],
+							['completed', `Completed (${completedCount})`],
+							['all', `All (${shownMatches.length})`],
+						] as const).map(([key, label]) => (
+							<button
+								key={key}
+								type="button"
+								role="tab"
+								aria-selected={matchStatus === key}
+								onClick={() => {
+									setMatchStatus(key);
+									setMatchLimit(30);
+								}}
+								className={`px-3 py-1 rounded-sm border text-[10px] font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+									matchStatus === key
+										? 'bg-accent-readout/10 border-accent-readout text-accent-readout'
+										: 'bg-bg-surface border-border-line text-text-muted hover:text-text-primary'
+								}`}
+							>
+								{label}
+							</button>
+						))}
+					</div>
+					{listMatches.length === 0 && (
 						<p className="text-xs text-text-muted italic">
-							No matches scheduled yet.
+							{shownMatches.length === 0 ? 'No matches scheduled yet.' : 'No matches in this view.'}
 						</p>
 					)}
-					{shownMatches.map((m) => (
+					{listMatches.slice(0, matchLimit).map((m) => (
 						<div
 							key={m.id}
 							className="bg-bg-surface border border-border-line rounded p-4 space-y-2 text-xs"
@@ -820,6 +860,15 @@ export default function CompetitionDetailClient({
 							) : null}
 						</div>
 					))}
+					{listMatches.length > matchLimit && (
+						<button
+							type="button"
+							onClick={() => setMatchLimit((n) => n + 30)}
+							className="w-full py-2 text-xs font-display font-bold uppercase tracking-wider text-accent-readout border border-border-line rounded hover:bg-bg-surface cursor-pointer"
+						>
+							Show more ({listMatches.length - matchLimit} left)
+						</button>
+					)}
 					<AddStage
 						compId={instance.id}
 						nextOrder={Math.max(0, ...stages.map((x) => x.stage_order)) + 1}

@@ -350,7 +350,7 @@ export default function StageFixtures({
                   onChange={(e) => changeStage({ points_mode: e.target.value })}
                   className={input}
                 >
-                  <option value="per_game">Per game (every leg counts)</option>
+                  <option value="per_game">Per game (each game of a series is a match: 3 win, 1 draw)</option>
                   <option value="per_series">Per series (two legs count once)</option>
                 </select>
               </label>

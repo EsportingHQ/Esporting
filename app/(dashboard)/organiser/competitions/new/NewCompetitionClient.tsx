@@ -616,7 +616,7 @@ export default function NewCompetitionClient({ existingSeries, gameTitles }: Pro
                     onChange={(e) => updateStage(i, 'points_mode', e.target.value)}
                     className="bg-bg-void border border-border-line rounded px-2 py-1 text-xs text-text-primary"
                   >
-                    <option value="per_game">Per game (every game counts)</option>
+                    <option value="per_game">Per game (each game of a series is a match: 3 win, 1 draw)</option>
                     <option value="per_series">Per series (a two-game pairing counts once)</option>
                   </select>
                 </div>
