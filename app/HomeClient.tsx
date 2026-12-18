@@ -190,10 +190,10 @@ export default function HomeClient() {
 						/>
 
 						{/* Game filter row */}
-						<div className="flex items-center justify-between gap-4 glass-strong border border-text-primary/[0.08] p-3 rounded-2xl shadow-lg backdrop-blur-xl">
+						<div className="flex items-center justify-between gap-4 min-w-0 overflow-hidden glass-strong border border-text-primary/[0.08] p-3 rounded-2xl shadow-lg backdrop-blur-xl">
 							{/* Game pills: ALL + launch titles, with a MORE dropdown for any extras */}
-							<div className="flex w-full md:w-auto min-w-0 items-center gap-2">
-							<div className="min-w-0 flex-1 md:flex-none flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none text-xs font-display font-semibold">
+							<div className="flex w-full min-w-0 flex-1 items-center gap-2">
+							<div className="min-w-0 flex-1 flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none text-xs font-display font-semibold">
 								{primaryGames.map((game) => {
 									const isSelected = activeGame === game.id || activeGame === game.slug;
 
