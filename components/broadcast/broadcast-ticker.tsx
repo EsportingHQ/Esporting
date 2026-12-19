@@ -9,6 +9,8 @@ export interface TickerMatch {
   id: string;
   gameCode: string;
   compName?: string;
+  stageLabel?: string;
+  stageKnockout?: boolean;
   homeTeam: string;
   awayTeam: string;
   homeLogo?: string | null;
@@ -105,7 +107,7 @@ export function BroadcastTicker({ matches }: BroadcastTickerProps) {
                   </div>
                   {(match.compName || match.gameCode) && (
                     <span className="text-[10px] text-text-muted uppercase tracking-wider truncate">
-                      {[match.compName, match.gameCode].filter(Boolean).join(' · ')}
+                      {[match.compName, match.gameCode, match.stageLabel].filter(Boolean).join(' · ')}
                     </span>
                   )}
                 </div>
@@ -156,6 +158,11 @@ export function BroadcastTicker({ matches }: BroadcastTickerProps) {
                         <span className="text-text-primary font-medium text-xs whitespace-nowrap">{match.awayTeam}</span>
                         <TeamBadge name={match.awayTeam} logo={match.awayLogo} />
                       </div>
+                      {match.stageLabel && (
+                        <span className={`text-[10px] font-display font-bold tracking-wider uppercase px-2 py-0.5 rounded ${match.stageKnockout ? 'bg-accent-primary/15 text-accent-primary' : 'bg-text-primary/[0.06] text-text-muted'}`}>
+                          {match.stageLabel}
+                        </span>
+                      )}
                       <StatusPill match={match} />
                     </Link>
                   ))}

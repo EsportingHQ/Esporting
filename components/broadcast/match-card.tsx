@@ -19,6 +19,9 @@ export interface MatchCardProps {
   status: 'scheduled' | 'delayed' | 'live' | 'completed' | 'cancelled' | 'walkover';
   timeLabel?: string;
   breakLabel?: string;
+  /** Final, Semi-final, Group A... */
+  stageLabel?: string;
+  stageKnockout?: boolean;
   redHome?: number;
   redAway?: number;
   scheduledAt?: string | null;
@@ -58,6 +61,8 @@ export function MatchCard({
   status,
   timeLabel,
   breakLabel,
+  stageLabel,
+  stageKnockout = false,
   redHome = 0,
   redAway = 0,
   href,
@@ -80,7 +85,7 @@ export function MatchCard({
     ? 'border-l-4 border-l-accent-cyan'
     : 'border-l-4 border-l-text-primary/[0.1]';
 
-  const accessibleLabel = `${homeTeam.name} ${homeScore}, ${awayTeam.name} ${awayScore}. ${gameTitle}. Status: ${status}. ${timeLabel || ''}`;
+  const accessibleLabel = `${homeTeam.name} ${homeScore}, ${awayTeam.name} ${awayScore}. ${gameTitle}. ${stageLabel ? stageLabel + '. ' : ''}Status: ${status}. ${timeLabel || ''}`;
 
   const isHomeWinner = isEnded && (isSeries ? homeMapsWon > awayMapsWon : homeScore > awayScore);
   const isAwayWinner = isEnded && (isSeries ? awayMapsWon > homeMapsWon : awayScore > homeScore);
@@ -138,6 +143,15 @@ export function MatchCard({
                 </span>
               )}
             </div>
+            {stageLabel && (
+              <span
+                className={`max-w-[84px] sm:max-w-[110px] truncate rounded px-1.5 py-0.5 text-[9px] font-display font-bold tracking-wider uppercase leading-none ${
+                  stageKnockout ? 'bg-accent-primary/15 text-accent-primary' : 'bg-text-primary/[0.06] text-text-muted'
+                }`}
+              >
+                {stageLabel}
+              </span>
+            )}
             {showGame && gameTitle && (
               <span className="max-w-[84px] sm:max-w-[110px] truncate text-[9px] text-text-muted/80 font-display font-semibold tracking-wider uppercase leading-none">
                 {gameTitle}

@@ -43,6 +43,13 @@ interface RawMatchRow {
   comp_instance: RawCompInstance;
   match_scores: { home_current_score: number; away_current_score: number }[] | { home_current_score: number; away_current_score: number } | null;
   match_maps?: { status: string }[] | null;
+  bracket_round?: number | null;
+  bracket_slot?: number | null;
+  stage_id?: string | null;
+  comp_stages?: { name: string; stage_type: string } | { name: string; stage_type: string }[] | null;
+  comp_groups?: { name: string } | { name: string }[] | null;
+  stage_label?: string;
+  stage_knockout?: boolean;
   home_team_id?: string | null;
   live_label?: string;
   red_home?: number;
@@ -101,6 +108,43 @@ function applyLiveState(rows: RawMatchRow[], events: EvRow[]) {
   }
 }
 
+
+// Name of a knockout round, counted back from the final
+function knockoutRoundName(round: number, total: number, slot: number): string {
+  const left = total - round;
+  if (left === 0) return slot > 1 ? '3rd place' : 'Final';
+  if (left === 1) return 'Semi-final';
+  if (left === 2) return 'Quarter-final';
+  return `Round of ${2 ** (left + 1)}`;
+}
+
+const stageRounds = new Map<string, number>();
+
+/** Gives every match a short stage label for its card: Final, Semi-final, Group A, ... */
+async function attachStageLabels(supabase: ReturnType<typeof createClient>, rows: RawMatchRow[]) {
+  const need = [...new Set(rows.filter((r) => r.bracket_round != null && r.stage_id && !stageRounds.has(r.stage_id)).map((r) => r.stage_id as string))];
+  if (need.length) {
+    const { data } = await supabase.from('matches').select('stage_id, bracket_round').in('stage_id', need).not('bracket_round', 'is', null).is('deleted_at', null).limit(2000);
+    const max = new Map<string, number>();
+    for (const m of (data ?? []) as { stage_id: string; bracket_round: number }[]) {
+      max.set(m.stage_id, Math.max(max.get(m.stage_id) ?? 0, m.bracket_round));
+    }
+    for (const id of need) stageRounds.set(id, max.get(id) ?? 0);
+  }
+  for (const r of rows) {
+    const stage = one(r.comp_stages);
+    const group = one(r.comp_groups);
+    if (r.bracket_round != null && r.stage_id && stageRounds.get(r.stage_id)) {
+      r.stage_label = knockoutRoundName(r.bracket_round, stageRounds.get(r.stage_id) as number, r.bracket_slot ?? 1);
+      r.stage_knockout = true;
+    } else if (group?.name) {
+      r.stage_label = group.name;
+    } else if (stage?.name) {
+      r.stage_label = stage.name;
+    }
+  }
+}
+
 function mapRowToCardProps(row: RawMatchRow): MatchCardProps {
   const home = one(row.home_team);
   const away = one(row.away_team);
@@ -123,6 +167,8 @@ function mapRowToCardProps(row: RawMatchRow): MatchCardProps {
     status: row.status as MatchCardProps['status'],
     timeLabel: row.live_label ?? mapStatusLabel(row.status, row.scheduled_at, mapGameType(gameTypeObj?.slug) === 'football'),
     breakLabel: row.live_label,
+    stageLabel: row.stage_label,
+    stageKnockout: row.stage_knockout,
     redHome: row.red_home ?? 0,
     redAway: row.red_away ?? 0,
     competitionSlug:
@@ -189,7 +235,10 @@ const MATCH_QUERY = `
   game_titles(name, slug, game_types(slug)),
   comp_instance:comp_instances!matches_comp_instance_id_fkey(id, name, slug, banner_url),
   match_scores(home_current_score, away_current_score),
-  match_maps(status)
+  match_maps(status),
+  bracket_round, bracket_slot, stage_id,
+  comp_stages(name, stage_type),
+  comp_groups(name)
 `;
 
 export function dayKey(d: Date): string {
@@ -279,6 +328,7 @@ export function useLiveFeed(day: Date) {
     if (fetchErr) throw fetchErr;
 
     const rows = (data ?? []) as unknown as RawMatchRow[];
+    await attachStageLabels(supabase, rows);
 
     const evIds = rows.filter((r) => r.status === 'live' || r.status === 'completed').map((r) => r.id);
     if (evIds.length) {
@@ -323,6 +373,7 @@ export function useLiveFeed(day: Date) {
       .is('deleted_at', null)
       .limit(100);
     const allLive = (liveData ?? []) as unknown as RawMatchRow[];
+    await attachStageLabels(supabase, allLive);
     setLiveTotal(allLive.length);
     // A match that has just gone live (seen by polling, when no live connection is open) pops up for followers
     const newlyLive = allLive.filter((r) => !liveSeen.current.has(r.id));
@@ -364,6 +415,8 @@ export function useLiveFeed(day: Date) {
         id: row.id,
         gameCode: gameTitle?.name ? shortGameName(gameTitle.name) : '',
         compName: compNameById.get(row.comp_instance_id) ?? '',
+        stageLabel: row.stage_label,
+        stageKnockout: row.stage_knockout,
         homeTeam: home?.name ?? 'TBD',
         awayTeam: away?.name ?? 'TBD',
         homeLogo: home?.logo_url ?? null,
