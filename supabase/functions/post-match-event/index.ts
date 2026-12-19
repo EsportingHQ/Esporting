@@ -73,7 +73,7 @@
         // 6. Fetch the match
         const { data: match, error: matchError } = await adminClient
         .from('matches')
-        .select('id, status, contrib_id, match_format, game_title_id, team_home_id, team_away_id, best_of, comp_instance_id')
+        .select('id, status, contrib_id, match_format, game_title_id, team_home_id, team_away_id, best_of, comp_instance_id, bracket_round')
         .eq('id', match_id)
         .single()
 
@@ -357,7 +357,34 @@
         .single()
         const typeRel = (titleRow as { game_types?: { slug?: string } | { slug?: string }[] | null } | null)?.game_types
         const typeSlug = Array.isArray(typeRel) ? typeRel[0]?.slug : typeRel?.slug
-        if (typeSlug === 'football') return null  // score comes from the goals logged in this match
+        if (typeSlug === 'football') {
+        // Score comes from the goals logged in this match. In a knockout, a game that is level
+        // after full time goes to a penalty shoot-out, which must have a winner.
+        if (match.bracket_round != null) {
+            const { data: gl } = await adminClient
+            .from('match_events')
+            .select('event_type, team_id, value')
+            .eq('match_id', match.id)
+            .eq('match_map_id', match_map_id)
+            .in('event_type', ['goal', 'penalty_goal', 'own_goal'])
+            .or('is_void.is.null,is_void.eq.false')
+            let hs = 0, as_ = 0
+            for (const g of (gl ?? []) as { event_type: string, team_id: string | null, value: number | null }[]) {
+            const v = Number(g.value ?? 1)
+            const forHome = g.event_type === 'own_goal' ? g.team_id === match.team_away_id : g.team_id === match.team_home_id
+            if (forHome) hs += v; else as_ += v
+            }
+            if (hs === as_) {
+            const m = (meta ?? {}) as Record<string, unknown>
+            const hp = Number(m.home_penalties), ap = Number(m.away_penalties)
+            if (!Number.isInteger(hp) || !Number.isInteger(ap) || hp < 0 || ap < 0 || m.home_penalties === '' || m.away_penalties === '') {
+                return 'This game is level after full time. Enter the penalty shoot-out score for both teams.'
+            }
+            if (hp === ap) return 'A penalty shoot-out cannot end level. Check the shoot-out score.'
+            }
+        }
+        return null
+        }
         if (typeSlug === 'moba') {
         const w = (meta as Record<string, unknown> | null | undefined)?.winner
         if (w !== 'home' && w !== 'away') return 'Pick which team won this game before ending it'
@@ -462,7 +489,13 @@
 
         if (mapData) {
         const pickedWinner = (meta as Record<string, unknown> | null | undefined)?.winner
-        const mapWinner =
+        // Knockout game level after full time: the penalty shoot-out decides it
+        const pm = (meta ?? {}) as Record<string, unknown>
+        const shootout = slug2 === 'football' && match.bracket_round != null && mapData.home_score === mapData.away_score &&
+            Number.isInteger(Number(pm.home_penalties)) && Number.isInteger(Number(pm.away_penalties)) &&
+            Number(pm.home_penalties) !== Number(pm.away_penalties)
+        const mapWinner = shootout
+            ? (Number(pm.home_penalties) > Number(pm.away_penalties) ? 'home' : 'away') :
             pickedWinner === 'home' || pickedWinner === 'away' ? pickedWinner :
             mapData.home_score > mapData.away_score ? 'home' :
             mapData.away_score > mapData.home_score ? 'away' : 'draw'
@@ -474,6 +507,7 @@
             .update({
             status: 'completed',
             map_winner: mapWinner,
+            ...(shootout ? { home_penalties: Number(pm.home_penalties), away_penalties: Number(pm.away_penalties) } : {}),
             ended_at: new Date().toISOString(),
             duration_seconds: durationSeconds
             })

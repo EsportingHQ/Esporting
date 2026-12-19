@@ -109,6 +109,8 @@ export interface MatchMap {
     home_score: number | null;
     away_score: number | null;
     map_winner: string | null;
+    home_penalties?: number | null;
+    away_penalties?: number | null;
     duration_seconds: number | null;
     started_at?: string | null;
     ended_at?: string | null;

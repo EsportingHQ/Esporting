@@ -64,6 +64,11 @@ export function GamesTab({ match, matchMaps }: GamesTabProps) {
 									}`}
 								>
 									{done || live ? `${m.home_score ?? 0} – ${m.away_score ?? 0}` : 'vs'}
+									{done && m.home_penalties != null && m.away_penalties != null ? (
+										<span className="block text-[10px] font-display font-bold tracking-wider text-text-muted">
+											PENS {m.home_penalties}–{m.away_penalties}
+										</span>
+									) : null}
 								</span>
 								<span className="flex-1 min-w-0 truncate text-left text-sm font-semibold">{away}</span>
 								<span

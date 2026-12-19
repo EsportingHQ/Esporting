@@ -43,6 +43,7 @@ export type MatchRoomMatch = {
 	game_title_id: string;
 	comp_instance_id: string;
 	mvp_player_id?: string | null;
+	bracket_round?: number | null;
 	game_titles: GameTitle | null;
 	comp_instances: { name: string; slug: string | null } | null;
 	comp_stages: { name: string } | null;
@@ -98,6 +99,8 @@ export type MatchMap = {
 	home_score: number | null;
 	away_score: number | null;
 	map_winner: string | null;
+	home_penalties?: number | null;
+	away_penalties?: number | null;
 	mvp_player_id?: string | null;
 	status: string;
 	started_at: string | null;
@@ -378,7 +381,7 @@ export default function MatchRoomClient({
 		const { data } = await supabase
 			.from('match_maps')
 			.select(
-				'id, match_id, map_number, map_id, mode_id, home_score, away_score, map_winner, mvp_player_id, status, started_at, ended_at, duration_seconds, maps(name, slug), modes(name, slug, metric_type, unit_label)',
+				'id, match_id, map_number, map_id, mode_id, home_score, away_score, map_winner, home_penalties, away_penalties, mvp_player_id, status, started_at, ended_at, duration_seconds, maps(name, slug), modes(name, slug, metric_type, unit_label)',
 			)
 			.eq('match_id', match.id)
 			.order('map_number', { ascending: true });
@@ -710,7 +713,7 @@ export default function MatchRoomClient({
 		});
 	}
 
-	async function endMap(winner?: 'home' | 'away') {
+	async function endMap(winner?: 'home' | 'away', penalties?: { home: string; away: string }) {
 		if (!liveMap) return;
 		await runAction('map-end', async () => {
 			await edgeCall('post-match-event', {
@@ -720,6 +723,7 @@ export default function MatchRoomClient({
 				meta: {
 					map_number: liveMap.map_number,
 					...(winner ? { winner } : {}),
+					...(penalties ? { home_penalties: penalties.home, away_penalties: penalties.away } : {}),
 					duration_seconds: durationMinutes
 						? Math.round(Number(durationMinutes) * 60)
 						: null,
