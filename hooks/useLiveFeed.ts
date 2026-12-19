@@ -10,6 +10,7 @@ import { ToastMessage } from '@/components/ui/ScoreToast';
 import { useNotificationPrefs } from './useNotificationPrefs';
 import { useFavorites } from './useFavorites';
 import { usePageVisible } from './usePageVisible';
+import { fmtClock, ymdInTz, zonedMidnight } from '@/lib/time';
 
 export interface CompetitionGroup {
   id: string;
@@ -73,7 +74,7 @@ function mapStatusLabel(status: string, scheduledAt: string | null, football: bo
   if (status === 'completed' || status === 'walkover') return football ? 'FT' : 'ENDED';
   if (status === 'cancelled') return 'CANC';
   if (scheduledAt) {
-    return new Date(scheduledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    return fmtClock(scheduledAt);
   }
   return 'TBD';
 }
@@ -321,8 +322,8 @@ export function useLiveFeed(day: Date) {
 
   const refetchGroups = useCallback(async (supabase: ReturnType<typeof createClient>) => {
     const [yy, mm, dd] = dayStr.split('-').map(Number);
-    const start = new Date(yy, mm - 1, dd, 0, 0, 0, 0);
-    const end = new Date(yy, mm - 1, dd + 1, 0, 0, 0, 0);
+    const start = zonedMidnight(yy, mm, dd);
+    const end = zonedMidnight(yy, mm, dd + 1);
 
     const { data, error: fetchErr } = await supabase
       .from('matches')
@@ -403,7 +404,7 @@ export function useLiveFeed(day: Date) {
     const counts: Record<string, number> = {};
     for (const r of dayData ?? []) {
       if (!r.scheduled_at) continue;
-      const k = dayKey(new Date(r.scheduled_at));
+      const k = ymdInTz(r.scheduled_at);
       counts[k] = (counts[k] ?? 0) + 1;
     }
     setMatchDays(counts);

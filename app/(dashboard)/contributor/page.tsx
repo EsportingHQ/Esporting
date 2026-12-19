@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { TallyLight } from '@/components/broadcast/tally-light';
 import { Clock, Shield, Flame } from 'lucide-react';
 import MatchActions from './MatchActions';
+import { fmtIn } from '@/lib/time';
 
 type Named = { name: string }[] | { name: string } | null;
 
@@ -262,7 +263,7 @@ export default async function ContributorPage({
 										<span className="flex items-center gap-1.5">
 											<Clock className="w-3.5 h-3.5" />
 											<span>
-												{new Date(match.scheduled_at).toLocaleString([], {
+												{fmtIn(match.scheduled_at, {
 													weekday: 'short',
 													hour: '2-digit',
 													minute: '2-digit',

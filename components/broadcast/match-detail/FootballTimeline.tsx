@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useMemo } from 'react';
 import type { Match, MatchEvent, MatchMap, MatchScore } from '@/hooks/useMatchRealtime';
+import { fmtClock } from '@/lib/time';
 
 // A live-scores style timeline: oldest at the top, home events on the left, away events on the right.
 // For a series (best of 2+) every match gets its own "started / full time" markers and its own running score.
@@ -16,7 +17,7 @@ type Item =
 
 function clock(iso: string | null | undefined): string {
   if (!iso) return '';
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return fmtClock(iso);
 }
 
 function minuteLabel(ev: MatchEvent): string {

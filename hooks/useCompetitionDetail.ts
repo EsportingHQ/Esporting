@@ -5,6 +5,7 @@ import { shortGameName } from '@/lib/games';
 import { useEffect, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { MatchCardProps } from '@/components/broadcast/match-card';
+import { fmtIn } from '@/lib/time';
 
 export interface CompetitionDetail {
     id: string;
@@ -111,7 +112,7 @@ function mapTimeLabel(status: string, scheduledAt: string | null): string {
     if (status === 'completed') return 'Finished';
     if (status === 'delayed') return 'Delayed';
     if (status === 'scheduled' && scheduledAt) {
-        return new Date(scheduledAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+        return fmtIn(scheduledAt, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     }
     if (status === 'scheduled') return 'Date to be announced';
     return status;

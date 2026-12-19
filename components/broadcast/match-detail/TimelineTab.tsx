@@ -12,6 +12,7 @@ import {
 	MatchMap,
 	BRResult,
 } from '@/hooks/useMatchRealtime';
+import { fmtClock } from '@/lib/time';
 interface TimelineTabProps {
 	events: MatchEvent[];
 	statusLogs: MatchStatusLog[];
@@ -154,9 +155,7 @@ export function TimelineTab({
 										{ev.event_type}
 									</span>
 									<span className="font-data text-text-muted text-[10px]">
-										{new Date(
-											ev.created_at,
-										).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })}
+										{fmtClock(ev.created_at, true)}
 									</span>
 								</div>
 								<p className="font-body text-text-primary text-sm">

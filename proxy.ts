@@ -1,7 +1,22 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { DEFAULT_TZ, TZ_COOKIE, isValidTz } from '@/lib/time'
+
+// Remember the visitor's time zone (from their IP location, WAT if unknown) for a day
+function withTimeZone(request: NextRequest, response: NextResponse) {
+  if (!request.cookies.has(TZ_COOKIE)) {
+    const ip = request.headers.get('x-vercel-ip-timezone')
+    const tz = isValidTz(ip) ? ip : DEFAULT_TZ
+    response.cookies.set(TZ_COOKIE, tz, { path: '/', maxAge: 60 * 60 * 24, sameSite: 'lax' })
+  }
+  return response
+}
 
 export async function proxy(request: NextRequest) {
+  return withTimeZone(request, await handle(request))
+}
+
+async function handle(request: NextRequest) {
   const { pathname: path } = request.nextUrl
 
   // Visitors without a login cookie (most fans, and every search-engine bot) cannot have a session,

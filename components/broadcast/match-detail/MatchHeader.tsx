@@ -9,6 +9,7 @@ import { ScoreFlash } from '../ScoreFlash';
 import { FavoriteStar } from '../FavoriteStar';
 import { Match, MatchScore } from '@/hooks/useMatchRealtime';
 import { shortGameName } from '@/lib/games';
+import { fmtClock, fmtIn, tzName } from '@/lib/time';
 
 interface MatchHeaderProps {
   match: Match;
@@ -89,10 +90,10 @@ export function MatchHeader({ match, score, slug, connectionStatus, recapString,
               {match.status === 'scheduled' || match.status === 'delayed' ? (
                 <>
                   <span className="font-data font-bold text-3xl sm:text-5xl text-text-primary tabular-nums">
-                    {new Date(match.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
+                    <span suppressHydrationWarning>{fmtClock(match.scheduled_at)}</span>
                   </span>
                   <span className="text-xs sm:text-sm text-text-muted mt-1">
-                    {new Date(match.scheduled_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
+                    <span suppressHydrationWarning>{fmtIn(match.scheduled_at, { weekday: 'short', day: 'numeric', month: 'short' })} · {tzName()}</span>
                   </span>
                   {match.status === 'delayed' && (
                     <span className="mt-1 text-[10px] font-display font-bold text-state-alert tracking-wider">DELAYED</span>

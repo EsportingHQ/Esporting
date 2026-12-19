@@ -1,5 +1,6 @@
 'use client';
 
+import { todayInTz } from '@/lib/time';
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -31,10 +32,7 @@ export default function HomeClient() {
 	const searchParams = useSearchParams();
 	const gameParam = searchParams.get('game') || 'all';
 
-	const [day, setDay] = useState<Date>(() => {
-		const n = new Date();
-		return new Date(n.getFullYear(), n.getMonth(), n.getDate());
-	});
+	const [day, setDay] = useState<Date>(() => todayInTz());
 	const [liveOnly, setLiveOnly] = useState(false);
 	const {
 		tickerMatches,
@@ -182,8 +180,7 @@ export default function HomeClient() {
 							liveOnly={liveOnly}
 							onToggleLive={() => {
 								if (!liveOnly) {
-									const n = new Date();
-									setDay(new Date(n.getFullYear(), n.getMonth(), n.getDate()));
+									setDay(todayInTz());
 								}
 								setLiveOnly(!liveOnly);
 							}}

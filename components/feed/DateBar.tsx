@@ -1,5 +1,6 @@
 'use client';
 
+import { todayInTz } from '@/lib/time';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { dayKey } from '@/hooks/useLiveFeed';
@@ -44,7 +45,7 @@ export function DateBar({
 	liveOnly,
 	onToggleLive,
 }: DateBarProps) {
-	const today = useMemo(() => startOfDay(new Date()), []);
+	const today = useMemo(() => todayInTz(), []);
 	const [open, setOpen] = useState(false);
 	const [viewMonth, setViewMonth] = useState(
 		new Date(selected.getFullYear(), selected.getMonth(), 1),

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Trophy } from 'lucide-react';
 import { usePageVisible } from '@/hooks/usePageVisible';
+import { fmtClock, fmtIn } from '@/lib/time';
 
 interface Team {
   id: string;
@@ -50,8 +51,7 @@ function when(m: BracketMatch): string {
   if (m.status === 'delayed') return 'DELAYED';
   if (m.status === 'completed' || m.status === 'walkover') return m.football ? 'FT' : 'ENDED';
   if (!m.scheduled_at) return 'TBD';
-  const d = new Date(m.scheduled_at);
-  return `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
+  return `${fmtIn(m.scheduled_at, { day: 'numeric', month: 'short' })} ${fmtClock(m.scheduled_at)}`;
 }
 
 function TeamRow({ team, score, won, lost, champion = false }: { team: Team | null; score: number | null; won: boolean; lost: boolean; champion?: boolean }) {
