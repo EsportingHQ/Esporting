@@ -45,6 +45,7 @@ interface RawMatchRow {
   match_maps?: { status: string }[] | null;
   bracket_round?: number | null;
   bracket_slot?: number | null;
+  bracket_side?: string | null;
   stage_id?: string | null;
   comp_stages?: { name: string; stage_type: string } | { name: string; stage_type: string }[] | null;
   comp_groups?: { name: string } | { name: string }[] | null;
@@ -124,7 +125,7 @@ const stageRounds = new Map<string, number>();
 async function attachStageLabels(supabase: ReturnType<typeof createClient>, rows: RawMatchRow[]) {
   const need = [...new Set(rows.filter((r) => r.bracket_round != null && r.stage_id && !stageRounds.has(r.stage_id)).map((r) => r.stage_id as string))];
   if (need.length) {
-    const { data } = await supabase.from('matches').select('stage_id, bracket_round').in('stage_id', need).not('bracket_round', 'is', null).is('deleted_at', null).limit(2000);
+    const { data } = await supabase.from('matches').select('stage_id, bracket_round').in('stage_id', need).not('bracket_round', 'is', null).is('bracket_side', null).is('deleted_at', null).limit(2000);
     const max = new Map<string, number>();
     for (const m of (data ?? []) as { stage_id: string; bracket_round: number }[]) {
       max.set(m.stage_id, Math.max(max.get(m.stage_id) ?? 0, m.bracket_round));
@@ -134,7 +135,16 @@ async function attachStageLabels(supabase: ReturnType<typeof createClient>, rows
   for (const r of rows) {
     const stage = one(r.comp_stages);
     const group = one(r.comp_groups);
-    if (r.bracket_round != null && r.stage_id && stageRounds.get(r.stage_id)) {
+    if (r.bracket_round != null && r.bracket_side === 'grand') {
+      r.stage_label = 'Grand final';
+      r.stage_knockout = true;
+    } else if (r.bracket_round != null && r.bracket_side === 'winners') {
+      r.stage_label = `Winners R${r.bracket_round}`;
+      r.stage_knockout = true;
+    } else if (r.bracket_round != null && r.bracket_side === 'losers') {
+      r.stage_label = `Losers R${r.bracket_round}`;
+      r.stage_knockout = true;
+    } else if (r.bracket_round != null && !r.bracket_side && r.stage_id && stageRounds.get(r.stage_id)) {
       r.stage_label = knockoutRoundName(r.bracket_round, stageRounds.get(r.stage_id) as number, r.bracket_slot ?? 1);
       r.stage_knockout = true;
     } else if (group?.name) {
@@ -236,7 +246,7 @@ const MATCH_QUERY = `
   comp_instance:comp_instances!matches_comp_instance_id_fkey(id, name, slug, banner_url),
   match_scores(home_current_score, away_current_score),
   match_maps(status),
-  bracket_round, bracket_slot, stage_id,
+  bracket_round, bracket_slot, bracket_side, stage_id,
   comp_stages(name, stage_type),
   comp_groups(name)
 `;
