@@ -123,6 +123,11 @@ export function MatchHeader({ match, score, slug, connectionStatus, recapString,
                     {isLive && !liveLabel && <StatusDot status="live" size="sm" />}
                     {isLive ? (liveLabel ?? 'LIVE') : isFootball ? 'FT' : 'ENDED'}
                   </span>
+                  {!isLive && match.home_penalties != null && match.away_penalties != null && (
+                    <span className="text-[11px] font-display font-bold tracking-wider text-text-muted">
+                      PENS {match.home_penalties}–{match.away_penalties}
+                    </span>
+                  )}
                 </>
               )}
               {!isBR && (

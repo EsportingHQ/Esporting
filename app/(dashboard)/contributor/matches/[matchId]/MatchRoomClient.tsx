@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import CancelFlow from './CancelFlow';
+import PenaltyDialog from './PenaltyDialog';
 import SeriesPanel, { type SetupChange } from './SeriesPanel';
 import LineupPanel, { type LineupGate } from './LineupPanel';
 
@@ -315,6 +316,8 @@ export default function MatchRoomClient({
 		})),
 	);
 
+	// A single football match that is level at the end: ask about penalties first
+	const [penaltyEnd, setPenaltyEnd] = useState<null | 'status' | 'fulltime'>(null);
 	const isFootball = match.game_titles?.game_types?.slug === 'football';
 	const isBattleRoyale = match.match_format === 'battle_royale';
 	// Head-to-head, non-football games (shooters, MOBA) are played as a series of games
@@ -553,6 +556,10 @@ export default function MatchRoomClient({
 			setError(blocker);
 			return;
 		}
+		if (nextStatus === 'completed' && isFootball && !isSeries && numberValue(score?.home_current_score) === numberValue(score?.away_current_score)) {
+			setPenaltyEnd('status');
+			return;
+		}
 		await runAction(`status-${nextStatus}`, async () => {
 			await edgeCall('trigger-match-status', {
 				match_id: match.id,
@@ -598,6 +605,27 @@ export default function MatchRoomClient({
 		(score?.home_current_score ?? 0) > 0 ||
 		(score?.away_current_score ?? 0) > 0;
 
+	// Single football match ended level: save the shoot-out (if there was one), then end the match
+	async function finishLevelMatch(pens: { home: string; away: string } | null) {
+		const how = penaltyEnd;
+		if (pens) {
+			await edgeCall('post-match-event', {
+				match_id: match.id,
+				event_type: 'penalty_shootout',
+				meta: { home_penalties: pens.home, away_penalties: pens.away },
+			});
+		}
+		if (how === 'fulltime') {
+			await edgeCall('post-match-event', { match_id: match.id, event_type: 'full_time', meta: {} });
+		} else {
+			await edgeCall('trigger-match-status', { match_id: match.id, new_status: 'completed', reason: null });
+		}
+		setPenaltyEnd(null);
+		await refreshMaps();
+		await refreshEvents();
+		setMessage('Saved');
+	}
+
 	// Series length for this match: the stage sets the default, the contributor can change it before play starts.
 	async function changeBestOf(next: number) {
 		setError(null);
@@ -615,6 +643,10 @@ export default function MatchRoomClient({
 	async function postFootballEvent() {
 		if (needsPlayerPick) {
 			setError(`Pick the player for this ${selectedEventConfig.label.toLowerCase()}.`);
+			return;
+		}
+		if (eventType === 'full_time' && isFootball && !isSeries && numberValue(score?.home_current_score) === numberValue(score?.away_current_score)) {
+			setPenaltyEnd('fulltime');
 			return;
 		}
 		await runAction('event', async () => {
@@ -770,6 +802,15 @@ export default function MatchRoomClient({
 
 	return (
 		<div className="space-y-6">
+			<PenaltyDialog
+				open={penaltyEnd !== null}
+				required={match.bracket_round != null}
+				homeName={teamName(match.home_team)}
+				awayName={teamName(match.away_team)}
+				scoreText={`${numberValue(score?.home_current_score)}-${numberValue(score?.away_current_score)}`}
+				onClose={() => setPenaltyEnd(null)}
+				onConfirm={finishLevelMatch}
+			/>
 			<div className="flex items-center justify-between gap-4">
 				<a
 					href="/contributor"

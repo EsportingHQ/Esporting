@@ -34,6 +34,8 @@ export interface Match {
     winner_team_id: string | null;
     home_maps_won: number;
     away_maps_won: number;
+    home_penalties?: number | null;
+    away_penalties?: number | null;
     contrib_id: string | null;
     notes: string | null;
     team_home?: Team;

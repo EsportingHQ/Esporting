@@ -1,5 +1,6 @@
 'use client';
 
+import PenaltyDialog from './PenaltyDialog';
 import { useState } from 'react';
 import { getSeriesState } from '@/lib/series-rules';
 import type {
@@ -70,8 +71,8 @@ export default function SeriesPanel({
 	const [drafts, setDrafts] = useState<Record<string, Draft>>({});
 	// MLBB: who destroyed the base, chosen per game before it can end
 	const [winners, setWinners] = useState<Record<string, 'home' | 'away'>>({});
-	// Football knockout: penalty shoot-out score for a game that is level after full time
-	const [pens, setPens] = useState<Record<string, { home: string; away: string }>>({});
+	// Football: the game that is level at the end and waiting for the penalties pop-up
+	const [penaltySlot, setPenaltySlot] = useState<MatchMap | null>(null);
 	const typeSlug = match.game_titles?.game_types?.slug;
 	const pickWinner = typeSlug === 'moba'; // MLBB: contributor picks who destroyed the base
 	const isFootball = typeSlug === 'football'; // goals in the event log decide each match
@@ -355,39 +356,6 @@ export default function SeriesPanel({
 									<p className="text-xs text-text-muted">
 										This score comes from the goals you log in Event Logging below. Fix a wrong goal there and the score follows.
 									</p>
-									{isKnockout && Number(slot.home_score ?? 0) === Number(slot.away_score ?? 0) ? (
-										<div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
-											<p className="text-xs font-semibold text-amber-300">
-												Level after full time. Enter the penalty shoot-out score (do not log shoot-out kicks as goals).
-											</p>
-											<div className="grid grid-cols-2 gap-3">
-												<label className="text-xs text-text-muted">
-													{homeLabel} penalties
-													<input
-														value={pens[slot.id]?.home ?? ''}
-														onChange={(event) =>
-															setPens((p) => ({ ...p, [slot.id]: { home: event.target.value, away: p[slot.id]?.away ?? '' } }))
-														}
-														type="number"
-														min="0"
-														className={inputClass}
-													/>
-												</label>
-												<label className="text-xs text-text-muted">
-													{awayLabel} penalties
-													<input
-														value={pens[slot.id]?.away ?? ''}
-														onChange={(event) =>
-															setPens((p) => ({ ...p, [slot.id]: { home: p[slot.id]?.home ?? '', away: event.target.value } }))
-														}
-														type="number"
-														min="0"
-														className={inputClass}
-													/>
-												</label>
-											</div>
-										</div>
-									) : null}
 									<div className="flex flex-wrap items-center gap-3">
 										<label className="text-xs text-text-muted">
 											Duration (minutes, optional)
@@ -401,7 +369,7 @@ export default function SeriesPanel({
 										</label>
 										<button
 											type="button"
-											onClick={() => onEndGame(undefined, isKnockout && Number(slot.home_score ?? 0) === Number(slot.away_score ?? 0) ? pens[slot.id] ?? { home: '', away: '' } : undefined)}
+											onClick={() => (Number(slot.home_score ?? 0) === Number(slot.away_score ?? 0) ? setPenaltySlot(slot) : onEndGame())}
 											disabled={!matchIsLive || pending === 'map-end'}
 											className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-text-primary hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-40"
 										>
@@ -557,6 +525,18 @@ export default function SeriesPanel({
 					);
 				})}
 			</div>
+			<PenaltyDialog
+				open={!!penaltySlot}
+				required={isKnockout}
+				homeName={homeLabel}
+				awayName={awayLabel}
+				scoreText={`${Number(penaltySlot?.home_score ?? 0)}-${Number(penaltySlot?.away_score ?? 0)}`}
+				onClose={() => setPenaltySlot(null)}
+				onConfirm={async (pens) => {
+					await onEndGame(undefined, pens ?? undefined);
+					setPenaltySlot(null);
+				}}
+			/>
 		</section>
 	);
 }
