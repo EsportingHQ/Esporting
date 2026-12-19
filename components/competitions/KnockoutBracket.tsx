@@ -220,6 +220,8 @@ function Tree({
             // place by bracket_slot so empty round-1 byes leave a gap
             const bySlot = new Map(list.map((m) => [m.bracket_slot, m]));
             const count = Math.max(slots / perSlot, 1);
+            // A second match in the final round is the third-place match: it sits under the final
+            const thirdPlace = champion && isLast ? list.filter((m) => m.bracket_slot > 1) : [];
             return (
               <div
                 key={r}
@@ -254,6 +256,12 @@ function Tree({
                     </div>
                   );
                 })}
+                {thirdPlace.map((m) => (
+                  <div key={m.id} className="mt-6 space-y-1">
+                    <div className="text-[10px] font-display font-bold tracking-wider text-text-muted">THIRD PLACE</div>
+                    <MatchBox m={m} slug={slug} />
+                  </div>
+                ))}
               </div>
             );
           })}
