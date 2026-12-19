@@ -96,7 +96,7 @@ export function BroadcastTicker({ matches }: BroadcastTickerProps) {
                         <TeamBadge name={match.awayTeam} logo={match.awayLogo} />
                       </div>
                       {match.stageLabel && (
-                        <span className={`text-[10px] font-display font-bold tracking-wider uppercase px-2 py-0.5 rounded ${match.stageKnockout ? 'bg-accent-primary/15 text-accent-primary' : 'bg-text-primary/[0.06] text-text-muted'}`}>
+                        <span className={`text-[10px] font-display font-bold tracking-wider uppercase px-2 py-0.5 rounded ${match.stageKnockout ? 'bg-text-primary text-bg-void' : 'bg-text-primary/[0.06] text-text-muted'}`}>
                           {match.stageLabel}
                         </span>
                       )}

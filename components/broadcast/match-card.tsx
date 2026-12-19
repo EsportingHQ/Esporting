@@ -146,7 +146,7 @@ export function MatchCard({
             {stageLabel && (
               <span
                 className={`max-w-[84px] sm:max-w-[110px] truncate rounded px-1.5 py-0.5 text-[9px] font-display font-bold tracking-wider uppercase leading-none ${
-                  stageKnockout ? 'bg-accent-primary/15 text-accent-primary' : 'bg-text-primary/[0.06] text-text-muted'
+                  stageKnockout ? 'bg-text-primary text-bg-void' : 'bg-text-primary/[0.06] text-text-muted'
                 }`}
               >
                 {stageLabel}
