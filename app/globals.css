@@ -825,7 +825,7 @@
   to { transform: translateX(-50%); }
 }
 .ticker-track { animation: ticker-scroll 40s linear infinite; }
-.ticker-marquee:hover .ticker-track { animation-play-state: paused; }
+.ticker-marquee:hover .ticker-track, .ticker-marquee:active .ticker-track { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .ticker-track { animation: none; }
   .ticker-marquee { overflow-x: auto; }

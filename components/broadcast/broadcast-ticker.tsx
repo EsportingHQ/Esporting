@@ -1,5 +1,4 @@
 'use client';
-import { useState } from 'react';
 import Link from 'next/link';
 
 import { TallyLight } from './tally-light';
@@ -57,78 +56,16 @@ function StatusPill({ match }: { match: TickerMatch }) {
 }
 
 export function BroadcastTicker({ matches }: BroadcastTickerProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
   // Longer lists scroll slower per item so it stays readable
   const duration = Math.max(30, matches.length * 18);
 
   return (
     <>
-      {/* Mobile Collapsed State (hidden on md and up) */}
-      <div className="md:hidden w-full glass border-b border-text-primary/[0.08]">
-        {!isExpanded ? (
-          <button
-            type="button"
-            onClick={() => setIsExpanded(true)}
-            className="w-full flex items-center justify-center gap-2 py-2.5 min-h-[44px] font-display font-bold text-accent-live tracking-wider text-xs select-none focus-ring"
-          >
-            <TallyLight size="sm" />
-            <span>LIVE TICKER ({matches.length})</span>
-            <span className="text-text-muted text-[10px] ml-1">TAP TO EXPAND</span>
-          </button>
-        ) : (
-          <div className="flex flex-col font-body select-none divide-y divide-text-primary/[0.06]">
-            <button
-              type="button"
-              onClick={() => setIsExpanded(false)}
-              className="w-full flex items-center justify-between px-4 py-3 min-h-[44px] font-display font-bold text-accent-live tracking-wider text-xs bg-text-primary/[0.02] focus-ring"
-            >
-              <div className="flex items-center gap-2">
-                <TallyLight size="sm" />
-                <span>LIVE TICKER</span>
-              </div>
-              <span className="text-text-muted text-xs">COLLAPSE ✕</span>
-            </button>
-
-            {matches.map((match) => (
-              <Link
-                key={match.id}
-                href={match.href ?? '#'}
-                className="flex items-center justify-between gap-2 px-4 py-3 min-h-[44px] hover:bg-text-primary/[0.04] transition-colors"
-              >
-                <div className="flex flex-col gap-1.5 min-w-0">
-                  <div className="flex items-center gap-2 font-data text-xs min-w-0">
-                    <TeamBadge name={match.homeTeam} logo={match.homeLogo} />
-                    <span className="text-text-primary font-medium truncate max-w-[100px]">{match.homeTeam}</span>
-                    <span className="font-bold text-accent-live px-1 bg-text-primary/[0.04] rounded">{match.homeScore}</span>
-                    <span className="text-text-muted text-[10px]">-</span>
-                    <span className="font-bold text-accent-live px-1 bg-text-primary/[0.04] rounded">{match.awayScore}</span>
-                    <TeamBadge name={match.awayTeam} logo={match.awayLogo} />
-                    <span className="text-text-primary font-medium truncate max-w-[100px]">{match.awayTeam}</span>
-                  </div>
-                  {(match.compName || match.gameCode) && (
-                    <span className="text-[10px] text-text-muted uppercase tracking-wider truncate">
-                      {[match.compName, match.gameCode, match.stageLabel].filter(Boolean).join(' · ')}
-                    </span>
-                  )}
-                </div>
-                <StatusPill match={match} />
-              </Link>
-            ))}
-
-            {matches.length === 0 && (
-              <div className="flex items-center justify-center px-4 py-4 text-text-muted text-xs tracking-wide">
-                NO ACTIVE LIVE MATCHES
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Desktop: one continuously scrolling ticker, pauses on hover */}
-      <div className="hidden md:flex w-full glass-strong border-b border-text-primary/[0.08] text-xs font-body select-none items-center h-11 overflow-hidden">
-        <div className="flex items-center gap-2 px-5 font-display font-bold text-accent-glow tracking-wider shrink-0 bg-accent-primary/10 h-full border-r border-text-primary/[0.08] z-10">
+      {/* One continuously scrolling ticker on every screen size; pauses on hover or touch */}
+      <div className="flex w-full glass-strong border-b border-text-primary/[0.08] text-xs font-body select-none items-center h-11 overflow-hidden">
+        <div className="flex items-center gap-2 px-3 sm:px-5 font-display font-bold text-accent-glow tracking-wider shrink-0 bg-accent-primary/10 h-full border-r border-text-primary/[0.08] z-10">
           <TallyLight size="sm" />
-          <span className="text-[11px]">LIVE TICKER</span>
+          <span className="text-[11px]">LIVE<span className="hidden sm:inline"> TICKER</span></span>
         </div>
 
         {matches.length === 0 ? (
