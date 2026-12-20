@@ -22,8 +22,8 @@ export const metadata: Metadata = {
     template: '%s | EsportingHQ',
   },
   description:
-    'Track real-time esports scores, live match results, tournament brackets, standings, and competitive gaming analytics.',
-  applicationName: 'Esporting',
+    'EsportingHQ is the live esports scores platform for Africa: real-time results, fixtures, brackets and standings for MLBB, eFootball, EA FC, CODM and more, with Nigerian and African teams front and centre.',
+  applicationName: 'EsportingHQ',
   keywords: [
     'Esports results',
     'live score',
@@ -33,7 +33,12 @@ export const metadata: Metadata = {
     'tournament brackets',
     'live tournament standings',
     'African esports',
+    'esports in Africa',
+    'follow African esports',
     'Nigeria esports live scores',
+    'Nigerian esports',
+    'Esporting HQ',
+    'esports scores Africa',
     'competitive gaming analytics',
     'Esporting',
     'EsportingHQ',
@@ -46,14 +51,11 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
-  alternates: {
-    canonical: '/',
-  },
   openGraph: {
     type: 'website',
     locale: 'en_US',
     url: 'https://esportinghq.com',
-    siteName: 'Esporting',
+    siteName: 'EsportingHQ',
     title: 'Live Esports Scores, Every Game | EsportingHQ',
     description:
       'Track real-time esports scores, live match results, tournament brackets, standings, and competitive gaming analytics.',
@@ -117,16 +119,18 @@ const jsonLdData = {
       '@type': 'WebSite',
       '@id': 'https://esportinghq.com/#website',
       url: 'https://esportinghq.com',
-      name: 'Esporting',
-      alternateName: ['EsportingHQ', 'Esporting HQ'],
+      name: 'EsportingHQ',
+      alternateName: ['Esporting', 'Esporting HQ', 'Esporting Headquarters', 'esportinghq.com'],
       description:
-        'Live esports scores, tournament schedules, real-time match results, and competitive gaming analytics.',
+        'Live esports scores for Africa: tournament schedules, real-time match results, brackets and standings.',
       inLanguage: 'en-US',
     },
     {
-      '@type': 'SportsOrganization',
+      '@type': 'Organization',
       '@id': 'https://esportinghq.com/#organization',
-      name: 'Esporting',
+      name: 'EsportingHQ',
+      alternateName: ['Esporting', 'Esporting HQ'],
+      areaServed: 'Africa',
       url: 'https://esportinghq.com',
       logo: {
         '@type': 'ImageObject',
