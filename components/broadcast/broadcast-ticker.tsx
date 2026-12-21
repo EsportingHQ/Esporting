@@ -28,7 +28,7 @@ interface BroadcastTickerProps {
 function TeamBadge({ name, logo }: { name: string; logo?: string | null }) {
   return logo ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={logo} alt="" className="w-6 h-6 rounded-full object-contain bg-text-primary/[0.06] shrink-0" loading="lazy" />
+    <img decoding="async" src={logo} alt="" className="w-6 h-6 rounded-full object-contain bg-text-primary/[0.06] shrink-0" loading="lazy" />
   ) : (
     <span className="w-6 h-6 rounded-full bg-text-primary/[0.08] text-[10px] font-bold text-text-muted flex items-center justify-center shrink-0">
       {name.charAt(0).toUpperCase()}

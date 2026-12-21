@@ -121,7 +121,7 @@ export function ShareMatch({ matchId }: { matchId: string }) {
               )}
               {!busy && preview && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview} alt="Match graphic preview" className="w-full h-auto max-h-[60vh] object-contain" />
+                <img loading="lazy" decoding="async" src={preview} alt="Match graphic preview" className="w-full h-auto max-h-[60vh] object-contain" />
               )}
             </div>
             {preview && !busy && (

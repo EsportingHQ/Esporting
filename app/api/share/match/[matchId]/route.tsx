@@ -110,7 +110,7 @@ async function build(req: Request, { params }: { params: Promise<{ matchId: stri
 		<div style={{ display: 'flex', width: 260, height: 260, borderRadius: 40, background: '#17171C', border: '2px solid #2A2A32', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
 			{src ? (
 				// eslint-disable-next-line @next/next/no-img-element
-				<img src={src} width={256} height={256} style={{ objectFit: 'cover', borderRadius: 38 }} alt="" />
+				<img loading="lazy" decoding="async" src={src} width={256} height={256} style={{ objectFit: 'cover', borderRadius: 38 }} alt="" />
 			) : (
 				<div style={{ display: 'flex', fontSize: 90, color: '#8A8A96' }}>{(code || name).slice(0, 3).toUpperCase()}</div>
 			)}

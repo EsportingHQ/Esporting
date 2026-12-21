@@ -320,101 +320,90 @@ export function useLiveFeed(day: Date) {
     [addToast],
   );
 
+  const dayCountsAt = useRef(0);
   const refetchGroups = useCallback(async (supabase: ReturnType<typeof createClient>) => {
     const [yy, mm, dd] = dayStr.split('-').map(Number);
     const start = zonedMidnight(yy, mm, dd);
     const end = zonedMidnight(yy, mm, dd + 1);
 
-    const { data, error: fetchErr } = await supabase
-      .from('matches')
-      .select(MATCH_QUERY)
-      .in('status', ['live', 'scheduled', 'delayed', 'completed', 'walkover'])
-      .is('deleted_at', null)
-      .or('match_format.eq.battle_royale,and(team_home_id.not.is.null,team_away_id.not.is.null)')
-      .gte('scheduled_at', start.toISOString())
-      .lt('scheduled_at', end.toISOString())
-      .order('scheduled_at', { ascending: true })
-      .limit(300);
+    // Round trip 1: everything that does not depend on anything else, all at once
+    const dayCountsStale = Date.now() - dayCountsAt.current > 5 * 60_000;
+    const [dayRes, liveRes, countRes] = await Promise.all([
+      supabase
+        .from('matches')
+        .select(MATCH_QUERY)
+        .in('status', ['live', 'scheduled', 'delayed', 'completed', 'walkover'])
+        .is('deleted_at', null)
+        .or('match_format.eq.battle_royale,and(team_home_id.not.is.null,team_away_id.not.is.null)')
+        .gte('scheduled_at', start.toISOString())
+        .lt('scheduled_at', end.toISOString())
+        .order('scheduled_at', { ascending: true })
+        .limit(300),
+      supabase.from('matches').select(MATCH_QUERY).eq('status', 'live').is('deleted_at', null).limit(100),
+      // The calendar dots change rarely, so they are re-read every 5 minutes, not every poll
+      dayCountsStale
+        ? supabase
+            .from('matches')
+            .select('scheduled_at')
+            .in('status', ['live', 'scheduled', 'delayed', 'completed', 'walkover'])
+            .is('deleted_at', null)
+            .or('match_format.eq.battle_royale,and(team_home_id.not.is.null,team_away_id.not.is.null)')
+            .gte('scheduled_at', new Date(Date.now() - 45 * 86400000).toISOString())
+            .lt('scheduled_at', new Date(Date.now() + 120 * 86400000).toISOString())
+            .limit(2000)
+        : Promise.resolve(null),
+    ]);
 
-    if (fetchErr) throw fetchErr;
+    if (dayRes.error) throw dayRes.error;
+    const rows = (dayRes.data ?? []) as unknown as RawMatchRow[];
+    const allLive = (liveRes.data ?? []) as unknown as RawMatchRow[];
+    const liveRows = allLive.slice(0, 6);
 
-    const rows = (data ?? []) as unknown as RawMatchRow[];
-    await attachStageLabels(supabase, rows);
-
+    // Round trip 2: stage names, match events and competition names, again all at once
     const evIds = rows.filter((r) => r.status === 'live' || r.status === 'completed').map((r) => r.id);
-    if (evIds.length) {
-      const { data: evs } = await supabase
-        .from('match_events')
-        .select('match_id, event_type, team_id, created_at')
-        .in('match_id', evIds)
-        .eq('is_void', false)
-        .in('event_type', ['half_time', 'red_card', 'goal', 'penalty_goal', 'own_goal', 'yellow_card', 'penalty_miss', 'full_time'])
-        .limit(3000);
-      applyLiveState(rows, (evs ?? []) as EvRow[]);
-    }
+    const compIds = [...new Set([...rows, ...liveRows].map((r) => r.comp_instance_id))];
+    const [, evRes, compRes] = await Promise.all([
+      attachStageLabels(supabase, [...rows, ...allLive]),
+      evIds.length
+        ? supabase
+            .from('match_events')
+            .select('match_id, event_type, team_id, created_at')
+            .in('match_id', evIds)
+            .eq('is_void', false)
+            .in('event_type', ['half_time', 'red_card', 'goal', 'penalty_goal', 'own_goal', 'yellow_card', 'penalty_miss', 'full_time'])
+            .limit(3000)
+        : Promise.resolve({ data: [] as EvRow[], error: null }),
+      compIds.length
+        ? supabase.from('comp_instances').select('id, name, slug, banner_url').in('id', compIds)
+        : Promise.resolve({ data: [] as { id: string; name: string; slug: string; banner_url: string | null }[], error: null }),
+    ]);
+    if (evIds.length) applyLiveState(rows, (evRes.data ?? []) as EvRow[]);
+    if (compRes.error) throw compRes.error;
 
-    // Fetch competition metadata separately
-    const compIds = [...new Set(rows.map((r) => r.comp_instance_id))];
+    const compMap = new Map((compRes.data ?? []).map((c) => [c.id, c]));
+    const rowsWithComp = rows.map((row) => ({ ...row, comp_instance: compMap.get(row.comp_instance_id) ?? null }));
+    setGroups(groupMatchesByCompetition(rowsWithComp));
 
-    const { data: compData, error: compErr } = await supabase
-      .from('comp_instances')
-      .select('id, name, slug, banner_url')
-      .in('id', compIds);
-
-    if (compErr) throw compErr;
-
-    const compMap = new Map(
-      (compData ?? []).map((c) => [c.id, c]),
-    );
-
-    // Attach competition metadata manually
-    const rowsWithComp = rows.map((row) => ({
-      ...row,
-      comp_instance: compMap.get(row.comp_instance_id) ?? null,
-    }));
-
-    const builtGroups = groupMatchesByCompetition(rowsWithComp);
-
-    setGroups(builtGroups);
-
-    const { data: liveData } = await supabase
-      .from('matches')
-      .select(MATCH_QUERY)
-      .eq('status', 'live')
-      .is('deleted_at', null)
-      .limit(100);
-    const allLive = (liveData ?? []) as unknown as RawMatchRow[];
-    await attachStageLabels(supabase, allLive);
     setLiveTotal(allLive.length);
     // A match that has just gone live (seen by polling, when no live connection is open) pops up for followers
     const newlyLive = allLive.filter((r) => !liveSeen.current.has(r.id));
     liveSeen.current = new Set(allLive.map((r) => r.id));
     if (liveInitialised.current) newlyLive.forEach((r) => notifyLiveRef.current(r.id));
     liveInitialised.current = true;
-    const liveRows = allLive.slice(0, 6);
-    const { data: dayData } = await supabase
-      .from('matches')
-      .select('scheduled_at')
-      .in('status', ['live', 'scheduled', 'delayed', 'completed', 'walkover'])
-      .is('deleted_at', null)
-      .or('match_format.eq.battle_royale,and(team_home_id.not.is.null,team_away_id.not.is.null)')
-      .gte('scheduled_at', new Date(Date.now() - 45 * 86400000).toISOString())
-      .lt('scheduled_at', new Date(Date.now() + 120 * 86400000).toISOString())
-      .limit(2000);
-    const counts: Record<string, number> = {};
-    for (const r of dayData ?? []) {
-      if (!r.scheduled_at) continue;
-      const k = ymdInTz(r.scheduled_at);
-      counts[k] = (counts[k] ?? 0) + 1;
-    }
-    setMatchDays(counts);
 
-    const liveCompIds = [...new Set(liveRows.map((r) => r.comp_instance_id))];
-    const { data: liveComps } = liveCompIds.length
-      ? await supabase.from('comp_instances').select('id, slug, name').in('id', liveCompIds)
-      : { data: [] as { id: string; slug: string; name: string }[] };
-    const slugById = new Map((liveComps ?? []).map((c) => [c.id, c.slug]));
-    const compNameById = new Map((liveComps ?? []).map((c) => [c.id, c.name]));
+    if (countRes) {
+      const counts: Record<string, number> = {};
+      for (const r of countRes.data ?? []) {
+        if (!r.scheduled_at) continue;
+        const k = ymdInTz(r.scheduled_at);
+        counts[k] = (counts[k] ?? 0) + 1;
+      }
+      setMatchDays(counts);
+      dayCountsAt.current = Date.now();
+    }
+
+    const slugById = new Map((compRes.data ?? []).map((c) => [c.id, c.slug]));
+    const compNameById = new Map((compRes.data ?? []).map((c) => [c.id, c.name]));
 
     const ticker: TickerMatch[] = liveRows.map((row) => {
       const home = one(row.home_team);

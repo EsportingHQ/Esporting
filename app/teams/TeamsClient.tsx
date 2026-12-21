@@ -103,7 +103,7 @@ export default function TeamsClient({ teams }: { teams: TeamCard[] }) {
               >
                 {t.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={t.logoUrl} alt="" loading="lazy" className="w-12 h-12 rounded-lg object-cover border border-border-line shrink-0" />
+                  <img decoding="async" src={t.logoUrl} alt="" loading="lazy" className="w-12 h-12 rounded-lg object-cover border border-border-line shrink-0" />
                 ) : (
                   <div className="w-12 h-12 rounded-lg bg-bg-void border border-border-line flex items-center justify-center shrink-0 text-text-muted">
                     <Shield className="w-5 h-5" />

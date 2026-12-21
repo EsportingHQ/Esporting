@@ -100,7 +100,7 @@ export function PlayerDetailClient({ id }: { id: string }) {
 									>
 										{player.teamLogo ? (
 											// eslint-disable-next-line @next/next/no-img-element
-											<img src={player.teamLogo} alt="" className="w-5 h-5 rounded object-cover" />
+											<img loading="lazy" decoding="async" src={player.teamLogo} alt="" className="w-5 h-5 rounded object-cover" />
 										) : (
 											<Shield className="w-4 h-4 text-text-muted" />
 										)}
@@ -181,7 +181,7 @@ export function PlayerDetailClient({ id }: { id: string }) {
 											>
 												{t.teamLogo ? (
 													// eslint-disable-next-line @next/next/no-img-element
-													<img src={t.teamLogo} alt="" className="w-8 h-8 rounded object-cover shrink-0" />
+													<img loading="lazy" decoding="async" src={t.teamLogo} alt="" className="w-8 h-8 rounded object-cover shrink-0" />
 												) : (
 													<Shield className="w-8 h-8 text-text-muted shrink-0" />
 												)}
@@ -229,7 +229,7 @@ export function PlayerDetailClient({ id }: { id: string }) {
 									<div className="flex items-center gap-2 min-w-0">
 										{a.teamLogo && (
 											// eslint-disable-next-line @next/next/no-img-element
-											<img src={a.teamLogo} alt="" className="w-7 h-7 rounded object-cover shrink-0" />
+											<img loading="lazy" decoding="async" src={a.teamLogo} alt="" className="w-7 h-7 rounded object-cover shrink-0" />
 										)}
 										<div className="min-w-0">
 											<span className="block font-display font-bold text-text-primary">{a.gameName}</span>

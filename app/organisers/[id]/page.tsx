@@ -68,7 +68,7 @@ function Card({ c }: { c: Row }) {
       <div className="flex items-start gap-3">
         {c.banner_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={c.banner_url} alt="" loading="lazy" className="w-12 h-12 rounded-lg object-cover bg-bg-void border border-border-line shrink-0" />
+          <img decoding="async" src={c.banner_url} alt="" loading="lazy" className="w-12 h-12 rounded-lg object-cover bg-bg-void border border-border-line shrink-0" />
         ) : (
           <span className="w-12 h-12 rounded-lg bg-bg-void border border-border-line flex items-center justify-center font-display font-black text-text-muted shrink-0">
             {c.name.charAt(0).toUpperCase()}
@@ -128,7 +128,7 @@ export default async function OrganiserPage({ params }: { params: Promise<{ id: 
         <header className="flex items-center gap-4">
           {logo && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logo} alt="" className="w-16 h-16 rounded-xl object-cover bg-bg-surface border border-border-line shrink-0" />
+            <img loading="lazy" decoding="async" src={logo} alt="" className="w-16 h-16 rounded-xl object-cover bg-bg-surface border border-border-line shrink-0" />
           )}
           <div className="space-y-2 min-w-0">
             <p className="text-[10px] font-data text-accent-readout font-bold tracking-wider uppercase">Tournament organiser</p>

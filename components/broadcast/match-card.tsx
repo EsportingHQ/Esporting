@@ -167,7 +167,7 @@ export function MatchCard({
             <div className="w-5 h-5 sm:w-6 sm:h-6 overflow-hidden rounded-md bg-text-primary/[0.04] border border-text-primary/[0.08] flex items-center justify-center font-display font-black text-[9px] sm:text-[10px] text-text-primary shrink-0 shadow-inner">
               {homeTeam.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={homeTeam.logoUrl} alt="" className="w-full h-full object-cover rounded-md" />
+                <img loading="lazy" decoding="async" src={homeTeam.logoUrl} alt="" className="w-full h-full object-cover rounded-md" />
               ) : homeTeam.shortCode ? homeTeam.shortCode.slice(0, 3) : homeTeam.name.slice(0, 2).toUpperCase()}
             </div>
             <span
@@ -196,7 +196,7 @@ export function MatchCard({
             <div className="w-5 h-5 sm:w-6 sm:h-6 overflow-hidden rounded-md bg-text-primary/[0.04] border border-text-primary/[0.08] flex items-center justify-center font-display font-black text-[9px] sm:text-[10px] text-text-primary shrink-0 shadow-inner">
               {awayTeam.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={awayTeam.logoUrl} alt="" className="w-full h-full object-cover rounded-md" />
+                <img loading="lazy" decoding="async" src={awayTeam.logoUrl} alt="" className="w-full h-full object-cover rounded-md" />
               ) : awayTeam.shortCode ? awayTeam.shortCode.slice(0, 3) : awayTeam.name.slice(0, 2).toUpperCase()}
             </div>
             <span

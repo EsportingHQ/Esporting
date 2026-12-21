@@ -60,7 +60,7 @@ function TeamRow({ team, score, won, lost, champion = false }: { team: Team | nu
       <div className="w-5 h-5 rounded-md overflow-hidden bg-text-primary/[0.05] border border-text-primary/[0.08] flex items-center justify-center text-[8px] font-display font-black shrink-0">
         {team?.logo_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={team.logo_url} alt="" className="w-full h-full object-cover" />
+          <img loading="lazy" decoding="async" src={team.logo_url} alt="" className="w-full h-full object-cover" />
         ) : team ? (
           (team.short_code ?? team.name).slice(0, 2).toUpperCase()
         ) : null}

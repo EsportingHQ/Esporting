@@ -138,7 +138,7 @@ export default function ProfileClient({
 				<div className="w-16 h-16 rounded-2xl bg-accent-primary/15 border border-accent-primary/30 flex items-center justify-center font-display font-black text-2xl text-accent-glow overflow-hidden shrink-0">
 					{logo ? (
 						// eslint-disable-next-line @next/next/no-img-element
-						<img src={logo} alt="" className="w-full h-full object-cover" />
+						<img loading="lazy" decoding="async" src={logo} alt="" className="w-full h-full object-cover" />
 					) : (
 						shownName.slice(0, 1).toUpperCase()
 					)}

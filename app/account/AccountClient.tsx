@@ -112,7 +112,7 @@ export function AccountClient() {
             <div className="w-20 h-20 rounded bg-bg-void border border-border-line flex items-center justify-center font-display font-black text-3xl text-accent-readout shrink-0 overflow-hidden">
               {profile.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
+                <img loading="lazy" decoding="async" src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
               ) : (
                 name.substring(0, 2).toUpperCase()
               )}

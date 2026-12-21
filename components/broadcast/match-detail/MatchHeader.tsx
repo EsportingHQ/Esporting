@@ -202,7 +202,7 @@ function TeamBlock({
       <div className="w-16 h-16 sm:w-24 sm:h-24 overflow-hidden rounded-2xl bg-bg-void border border-border-line flex items-center justify-center font-display font-black text-lg sm:text-2xl text-text-muted shadow-inner">
         {team?.logo_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={team.logo_url} alt="" className="w-full h-full object-cover" />
+          <img loading="lazy" decoding="async" src={team.logo_url} alt="" className="w-full h-full object-cover" />
         ) : (
           name.substring(0, 3).toUpperCase()
         )}

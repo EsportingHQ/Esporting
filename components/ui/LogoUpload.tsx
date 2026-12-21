@@ -68,7 +68,7 @@ export default function LogoUpload({
       <div className="w-14 h-14 rounded border border-border-line bg-bg-void flex items-center justify-center overflow-hidden shrink-0">
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt={label} className="w-full h-full object-contain" />
+          <img loading="lazy" decoding="async" src={value} alt={label} className="w-full h-full object-contain" />
         ) : (
           <span className="text-[10px] text-text-muted uppercase">No logo</span>
         )}

@@ -107,7 +107,7 @@ export function TeamDetailClient({ slug }: { slug: string }) {
 						<div className="w-16 h-16 overflow-hidden bg-bg-void border border-border-line rounded flex items-center justify-center font-display font-black text-2xl text-text-muted shrink-0 shadow-inner">
 							{team.logoUrl ? (
 								// eslint-disable-next-line @next/next/no-img-element
-								<img src={team.logoUrl} alt="" className="w-full h-full object-cover" />
+								<img loading="lazy" decoding="async" src={team.logoUrl} alt="" className="w-full h-full object-cover" />
 							) : (
 								team.shortCode || team.name.slice(0, 3).toUpperCase()
 							)}

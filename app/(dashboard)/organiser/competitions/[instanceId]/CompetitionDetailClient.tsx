@@ -681,7 +681,7 @@ export default function CompetitionDetailClient({
 									<div className="flex items-center gap-3 min-w-0">
 										{reg.teams?.logo_url && (
 											// eslint-disable-next-line @next/next/no-img-element
-											<img src={reg.teams.logo_url} alt="" className="w-8 h-8 object-contain rounded" />
+											<img loading="lazy" decoding="async" src={reg.teams.logo_url} alt="" className="w-8 h-8 object-contain rounded" />
 										)}
 										<span className="font-display font-bold text-sm text-text-primary uppercase truncate">
 											{reg.teams?.name}

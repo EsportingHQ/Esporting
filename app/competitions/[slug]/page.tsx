@@ -163,7 +163,7 @@ function CompetitionDetail({
 								<Trophy className="w-5 h-5 text-amber-400 fill-amber-400/30" aria-hidden="true" />
 								{competition.champion.logoUrl && (
 									// eslint-disable-next-line @next/next/no-img-element
-									<img src={competition.champion.logoUrl} alt="" className="w-6 h-6 rounded object-cover bg-bg-void" />
+									<img loading="lazy" decoding="async" src={competition.champion.logoUrl} alt="" className="w-6 h-6 rounded object-cover bg-bg-void" />
 								)}
 								<span className="text-[10px] font-display font-bold tracking-widest text-amber-500 uppercase">Champions</span>
 								<span className="font-display font-black text-base text-text-primary">{competition.champion.name}</span>
@@ -373,7 +373,7 @@ function CompetitionDetail({
 												<span className="w-5 h-5 shrink-0 overflow-hidden rounded bg-bg-surface border border-border-line flex items-center justify-center text-[8px] font-black text-text-muted">
 													{team.logoUrl ? (
 														// eslint-disable-next-line @next/next/no-img-element
-														<img src={team.logoUrl} alt="" className="w-full h-full object-cover" />
+														<img loading="lazy" decoding="async" src={team.logoUrl} alt="" className="w-full h-full object-cover" />
 													) : (
 														(team.shortCode || team.name.slice(0, 2)).slice(0, 3).toUpperCase()
 													)}
