@@ -357,11 +357,10 @@ export function useLiveFeed(day: Date) {
     if (dayRes.error) throw dayRes.error;
     const rows = (dayRes.data ?? []) as unknown as RawMatchRow[];
     const allLive = (liveRes.data ?? []) as unknown as RawMatchRow[];
-    const liveRows = allLive.slice(0, 6);
 
     // Round trip 2: stage names, match events and competition names, again all at once
     const evIds = rows.filter((r) => r.status === 'live' || r.status === 'completed').map((r) => r.id);
-    const compIds = [...new Set([...rows, ...liveRows].map((r) => r.comp_instance_id))];
+    const compIds = [...new Set([...rows, ...allLive].map((r) => r.comp_instance_id))];
     const [, evRes, compRes] = await Promise.all([
       attachStageLabels(supabase, [...rows, ...allLive]),
       evIds.length
@@ -381,13 +380,16 @@ export function useLiveFeed(day: Date) {
     if (compRes.error) throw compRes.error;
 
     const compMap = new Map((compRes.data ?? []).map((c) => [c.id, c]));
-    const rowsWithComp = rows.map((row) => ({ ...row, comp_instance: compMap.get(row.comp_instance_id) ?? null }));
+    // Matches of a competition the public cannot see (a draft, such as the Test Lab) are left out of the feed
+    const rowsWithComp = rows.filter((r) => compMap.has(r.comp_instance_id)).map((row) => ({ ...row, comp_instance: compMap.get(row.comp_instance_id) ?? null }));
     setGroups(groupMatchesByCompetition(rowsWithComp));
 
-    setLiveTotal(allLive.length);
+    const visibleLive = allLive.filter((r) => compMap.has(r.comp_instance_id));
+    const liveRows = visibleLive.slice(0, 6);
+    setLiveTotal(visibleLive.length);
     // A match that has just gone live (seen by polling, when no live connection is open) pops up for followers
-    const newlyLive = allLive.filter((r) => !liveSeen.current.has(r.id));
-    liveSeen.current = new Set(allLive.map((r) => r.id));
+    const newlyLive = visibleLive.filter((r) => !liveSeen.current.has(r.id));
+    liveSeen.current = new Set(visibleLive.map((r) => r.id));
     if (liveInitialised.current) newlyLive.forEach((r) => notifyLiveRef.current(r.id));
     liveInitialised.current = true;
 
